@@ -1,0 +1,229 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "budgets": [
+    1000,
+    2000
+  ],
+  "min_messages": 240,
+  "conversation_tokens_mean": 4557.7,
+  "python": "3.13.18",
+  "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+  "routing": {
+    "purity": 0.8341666666666667,
+    "completeness": 0.9191666666666667,
+    "f1": 0.8696968248921155,
+    "threads_predicted": 5.4,
+    "topics_true": 5.0
+  },
+  "routing_per_seed": [
+    {
+      "seed": 0,
+      "purity": 0.6666666666666666,
+      "completeness": 0.975,
+      "f1": 0.7918781725888324,
+      "threads_predicted": 5,
+      "topics_true": 6
+    },
+    {
+      "seed": 1,
+      "purity": 0.7666666666666667,
+      "completeness": 0.925,
+      "f1": 0.838423645320197,
+      "threads_predicted": 4,
+      "topics_true": 4
+    },
+    {
+      "seed": 2,
+      "purity": 0.8916666666666667,
+      "completeness": 0.8833333333333333,
+      "f1": 0.8874804381846636,
+      "threads_predicted": 5,
+      "topics_true": 3
+    },
+    {
+      "seed": 3,
+      "purity": 0.7166666666666667,
+      "completeness": 0.9833333333333333,
+      "f1": 0.8290849673202614,
+      "threads_predicted": 4,
+      "topics_true": 4
+    },
+    {
+      "seed": 4,
+      "purity": 0.7666666666666667,
+      "completeness": 0.9583333333333334,
+      "f1": 0.8518518518518519,
+      "threads_predicted": 3,
+      "topics_true": 4
+    },
+    {
+      "seed": 5,
+      "purity": 0.925,
+      "completeness": 0.9583333333333334,
+      "f1": 0.9413716814159293,
+      "threads_predicted": 7,
+      "topics_true": 7
+    },
+    {
+      "seed": 6,
+      "purity": 0.8333333333333334,
+      "completeness": 0.8083333333333333,
+      "f1": 0.8206429780033841,
+      "threads_predicted": 9,
+      "topics_true": 7
+    },
+    {
+      "seed": 7,
+      "purity": 0.9,
+      "completeness": 0.8916666666666667,
+      "f1": 0.8958139534883721,
+      "threads_predicted": 6,
+      "topics_true": 5
+    },
+    {
+      "seed": 8,
+      "purity": 0.95,
+      "completeness": 0.95,
+      "f1": 0.9500000000000001,
+      "threads_predicted": 4,
+      "topics_true": 4
+    },
+    {
+      "seed": 9,
+      "purity": 0.925,
+      "completeness": 0.8583333333333333,
+      "f1": 0.8904205607476636,
+      "threads_predicted": 7,
+      "topics_true": 6
+    }
+  ],
+  "ms_per_message": {
+    "contextmux_threads": 2.1610851770833506,
+    "contextmux_notes": 2.3087093966667753
+  },
+  "conditions": {
+    "truncate": {
+      "1000": {
+        "questions": 80,
+        "evidence_recall": 0.225,
+        "evidence_recall_by_type": {
+          "first_request": 0.0,
+          "decision": 0.22,
+          "owner": 0.35
+        },
+        "contamination": 0.7932853781224979,
+        "tokens_mean": 991.3375,
+        "tokens_max": 1000
+      },
+      "2000": {
+        "questions": 80,
+        "evidence_recall": 0.45,
+        "evidence_recall_by_type": {
+          "first_request": 0.0,
+          "decision": 0.48,
+          "owner": 0.6
+        },
+        "contamination": 0.7935790400819395,
+        "tokens_mean": 1989.7625,
+        "tokens_max": 2000
+      }
+    },
+    "vector_rag": {
+      "1000": {
+        "questions": 80,
+        "evidence_recall": 0.875,
+        "evidence_recall_by_type": {
+          "first_request": 0.2,
+          "decision": 0.96,
+          "owner": 1.0
+        },
+        "contamination": 0.5476637054548988,
+        "tokens_mean": 997.7375,
+        "tokens_max": 1000
+      },
+      "2000": {
+        "questions": 80,
+        "evidence_recall": 0.9125,
+        "evidence_recall_by_type": {
+          "first_request": 0.3,
+          "decision": 1.0,
+          "owner": 1.0
+        },
+        "contamination": 0.7166513040203375,
+        "tokens_mean": 1997.8125,
+        "tokens_max": 2000
+      }
+    },
+    "contextmux_threads": {
+      "1000": {
+        "questions": 80,
+        "evidence_recall": 0.7875,
+        "evidence_recall_by_type": {
+          "first_request": 1.0,
+          "decision": 0.8,
+          "owner": 0.65
+        },
+        "contamination": 0.26572616769241963,
+        "tokens_mean": 726.25,
+        "tokens_max": 891,
+        "owner_on_card": 0.8714285714285714,
+        "routed_to_right_thread": 0.7571428571428571
+      },
+      "2000": {
+        "questions": 80,
+        "evidence_recall": 0.875,
+        "evidence_recall_by_type": {
+          "first_request": 1.0,
+          "decision": 0.94,
+          "owner": 0.65
+        },
+        "contamination": 0.2810539808561885,
+        "tokens_mean": 1005.5625,
+        "tokens_max": 1287,
+        "owner_on_card": 0.8714285714285714,
+        "routed_to_right_thread": 0.7571428571428571
+      }
+    },
+    "contextmux_notes": {
+      "1000": {
+        "questions": 80,
+        "evidence_recall": 0.7875,
+        "evidence_recall_by_type": {
+          "first_request": 1.0,
+          "decision": 0.8,
+          "owner": 0.65
+        },
+        "contamination": 0.2664673570227673,
+        "tokens_mean": 730.1125,
+        "tokens_max": 886,
+        "owner_on_card": 0.8714285714285714,
+        "routed_to_right_thread": 0.7571428571428571
+      },
+      "2000": {
+        "questions": 80,
+        "evidence_recall": 0.875,
+        "evidence_recall_by_type": {
+          "first_request": 1.0,
+          "decision": 0.94,
+          "owner": 0.65
+        },
+        "contamination": 0.28223654369034895,
+        "tokens_mean": 1011.0,
+        "tokens_max": 1285,
+        "owner_on_card": 0.8714285714285714,
+        "routed_to_right_thread": 0.7571428571428571
+      }
+    }
+  }
+}
