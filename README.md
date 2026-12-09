@@ -1,16 +1,45 @@
+<div align="center">
+
 # ContextMux
 
-**Keeps long AI chats from mixing up topics, and remembers what was decided.**
+**Keep long AI chats from mixing up topics, and remember what was decided.**
 
-ContextMux sits between you and a chat model. It files every message into a topic thread,
-gives each thread a short card (owner, goal, decisions, open questions), and hands the model
-the right thread plus a one-line map of the others instead of one long pile. Finished
-threads become local notes that come back when the topic does.
+[![CI](https://github.com/Flotrpy/ContextMux/actions/workflows/ci.yml/badge.svg)](https://github.com/Flotrpy/ContextMux/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757.svg?logo=claude&logoColor=white)](#quick-start-claude-code)
+[![MCP server](https://img.shields.io/badge/MCP-server-5A5A5A.svg)](#any-mcp-client-claude-desktop-cursor-zed-)
+[![OpenAI-compatible proxy](https://img.shields.io/badge/OpenAI--compatible-proxy-412991.svg)](#any-openai-compatible-chat-app-open-webui-lm-studio-)
+[![Local-first](https://img.shields.io/badge/storage-local%20SQLite-003B57.svg?logo=sqlite&logoColor=white)](#your-data)
+[![No API keys](https://img.shields.io/badge/API%20keys-none-success.svg)](#your-data)
 
-It works with any model and any client: Claude Code (first-class plugin), Claude Desktop or
-any other MCP client, any OpenAI-compatible chat app (through a local proxy), or your own
-Python code. Everything is stored in one local SQLite file. No API keys, no paid services,
-no model download needed.
+[Quick start](#quick-start-claude-code) ·
+[Other clients](#other-ways-to-use-it) ·
+[How it works](#how-it-works) ·
+[Benchmarks](#benchmarks) ·
+[Configuration](#configuration) ·
+[Docs](docs/)
+
+</div>
+
+---
+
+ContextMux sits between you and a chat model. It files every message into a **topic
+thread**, gives each thread a short **card** (owner, goal, decisions, open questions), and
+hands the model the right thread, a one-line map of the others, and related messages from
+other threads and earlier sessions, instead of one long pile. Finished threads become
+**local notes** that come back when the topic does.
+
+| | |
+|---|---|
+| **Model-agnostic** | Claude Code (first-class plugin), Claude Desktop and any MCP client, any OpenAI-compatible chat app, or your own Python code |
+| **Local-first** | One SQLite file on your machine. No API keys, no paid services, no account |
+| **Survives compaction** | Pinned items, the thread map and decisions are re-injected after `/compact` |
+| **Keeps owners apart** | "My app" and "Zayd's app" live in separate threads, and searches respect owners |
+| **Fast** | About 0.2 s per Claude Code hook; no model download needed (an optional 30 MB embedder improves recall) |
+| **Measured** | Two benchmarks in the repo, including the public LoCoMo dataset; every number below is reproducible |
+
+### Example
 
 ```
 You: Help me plan my todo app. Let's use SQLite.
@@ -192,16 +221,28 @@ flowchart LR
    through `update_thread`.
 3. **Context builder.** Within a token budget: pinned items (never dropped, including your
    first message), the thread map, the active card, the newest messages of the active
-   thread, older messages of that thread found by search, and matching notes.
+   thread, older messages of that thread found by search, matching notes, and related
+   messages from other threads and earlier sessions, each labelled with its thread, owner
+   and date so the model can tell them apart.
 4. **Archiver.** Done or idle threads become notes: a summary, each decision, open
    questions, linked by the people, projects and tools they mention.
 5. **Retriever.** SQLite FTS5 keywords, vector similarity and a one-to-two-hop walk through
    the entity graph, merged with reciprocal rank fusion and filtered by owner, so one
-   person's project never answers for another's.
+   person's project never answers for another's. Each message is indexed together with its
+   thread title, owner and speaker ("contextual retrieval"), so a short reply like "use
+   Postgres" can still be found by a search for the project it belongs to.
 
 The default embedder is a built-in hashing embedder: instant, deterministic, no download.
-For paraphrase-heavy chats, install the `embed` extra and set
-`CONTEXTMUX_EMBEDDER=st:BAAI/bge-small-en-v1.5`.
+For chats with many paraphrases, install the `fast` extra (a 30 MB static
+[model2vec](https://github.com/MinishLab/model2vec) model, CPU only, no PyTorch) and pick it
+with `CONTEXTMUX_EMBEDDER`:
+
+```bash
+pip install "contextmux[fast] @ git+https://github.com/Flotrpy/ContextMux"
+export CONTEXTMUX_EMBEDDER=hybrid      # or m2v, or st:<sentence-transformers model>
+```
+
+Switching embedders re-embeds the stored memory once, automatically.
 
 ## Results
 
@@ -244,9 +285,13 @@ All settings are environment variables; none are required.
 | `CONTEXTMUX_DB` | `$CONTEXTMUX_HOME/memory.db` | the SQLite file |
 | `CONTEXTMUX_SPEAKER` | `user` | your name, used as the owner of your threads |
 | `CONTEXTMUX_SPACE` | git root of the current folder | memory space (one per project) |
-| `CONTEXTMUX_EMBEDDER` | `hash` | `hash`, `hash:1024` or `st:<sentence-transformers model>` |
+| `CONTEXTMUX_EMBEDDER` | `hash` | `hash`, `hash:1024`, `m2v`, `hybrid`, `hybrid@0.5` (needs the `fast` extra) or `st:<sentence-transformers model>` |
 | `CONTEXTMUX_BUDGET_TOKENS` | `4000` | context budget for the proxy, chat and library |
 | `CONTEXTMUX_HOOK_BUDGET_TOKENS` | `900` | budget for what Claude Code hooks add per prompt |
+| `CONTEXTMUX_CROSS_THREAD` | `1` | add related messages from other threads and earlier sessions (`0` turns it off) |
+| `CONTEXTMUX_CROSS_K` | `40` | most related messages to add from other threads |
+| `CONTEXTMUX_RECENT_SHARE` | `0.5` | share of the remaining budget kept for the newest messages of the active thread |
+| `CONTEXTMUX_CONTEXTUAL_KEYS` | `1` | index each message with its thread title, owner and speaker |
 | `CONTEXTMUX_IDLE_MINUTES` | `120` | quiet time before a thread is paused and archived |
 | `CONTEXTMUX_HELPER_BASE_URL` | off | OpenAI-compatible endpoint for the optional helper model (e.g. `http://localhost:11434/v1`) |
 | `CONTEXTMUX_HELPER_MODEL` | `qwen2.5:3b` | helper model for card updates and tie-breaks |

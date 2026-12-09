@@ -110,11 +110,73 @@ class SentenceTransformerEmbedder:
         return [list(map(float, v)) for v in vecs]
 
 
+class Model2VecEmbedder:
+    """Static embeddings via model2vec (install the `fast` extra). potion-base-8M is a 30 MB
+    model distilled from bge-base-en-v1.5: no PyTorch, about 0.35 s to load on a laptop CPU,
+    and it matches meaning ("task app database" ~ "todo app stores data in SQLite") where the
+    hashing embedder only matches shared words. Downloaded once from Hugging Face."""
+
+    def __init__(self, model: str = "minishlab/potion-base-8M") -> None:
+        from model2vec import StaticModel
+
+        self._model = StaticModel.from_pretrained(_local_snapshot(model) or model)
+        self.dim = int(self._model.dim)
+        self.name = f"m2v:{model}"
+
+    def embed(self, texts: list[str]) -> list[Vector]:
+        vecs = self._model.encode(texts)
+        return [normalize([float(x) for x in v]) for v in vecs]
+
+
+def _local_snapshot(repo: str) -> str | None:
+    """Path of an already downloaded model, so loading needs no network round trip."""
+    try:
+        from huggingface_hub import snapshot_download
+
+        return str(snapshot_download(repo, local_files_only=True))
+    except Exception:
+        return None
+
+
+class HybridEmbedder:
+    """Concatenates a word-hashing vector and a semantic vector (weights a and b, unit
+    length overall), so cosine = a^2 * word overlap + b^2 * meaning. Names, numbers and
+    identifiers still match exactly while paraphrases match too."""
+
+    def __init__(
+        self, semantic: Embedder, word: Embedder | None = None, semantic_weight: float = 0.75
+    ) -> None:
+        self.word = word or HashEmbedder()
+        self.semantic = semantic
+        self.b = math.sqrt(semantic_weight)
+        self.a = math.sqrt(1.0 - semantic_weight)
+        self.dim = self.word.dim + self.semantic.dim
+        self.name = f"hybrid({self.word.name}+{self.semantic.name},{semantic_weight})"
+
+    def embed(self, texts: list[str]) -> list[Vector]:
+        ws = self.word.embed(texts)
+        ss = self.semantic.embed(texts)
+        return [
+            [self.a * x for x in w] + [self.b * y for y in v] for w, v in zip(ws, ss, strict=True)
+        ]
+
+
 def make_embedder(spec: str) -> Embedder:
-    """`hash` (default), `hash:1024`, or `st:<model name>`."""
+    """`hash` (default), `hash:1024`, `m2v[:<model>]`, `hybrid[:<model>]` (hash + model2vec)
+    or `st:<sentence-transformers model>`."""
     if spec.startswith("st:"):
         return SentenceTransformerEmbedder(spec[3:])
+    if spec.startswith("m2v"):
+        _, _, model = spec.partition(":")
+        return Model2VecEmbedder(model or "minishlab/potion-base-8M")
+    if spec.startswith("hybrid"):
+        spec, _, weight = spec.partition("@")
+        _, _, model = spec.partition(":")
+        return HybridEmbedder(
+            Model2VecEmbedder(model or "minishlab/potion-base-8M"),
+            semantic_weight=float(weight) if weight else 0.75,
+        )
     if spec.startswith("hash"):
         _, _, dim = spec.partition(":")
         return HashEmbedder(int(dim) if dim else 512)
-    raise ValueError(f"unknown embedder {spec!r}; use 'hash' or 'st:<model>'")
+    raise ValueError(f"unknown embedder {spec!r}; use hash, m2v, hybrid or st:<model>")

@@ -96,8 +96,8 @@ def render(s: dict) -> str:
         "",
         "- Synthetic, template-written conversations; real chats are messier.",
         "- Evidence recall checks that the answer was available, not that a model used it.",
-        "- One embedder (hashing). Router thresholds were tuned on seeds 100-104, not on the "
-        "seeds reported here.",
+        f"- One embedder ({s.get('embedder', 'hash')}). Router thresholds and budget split "
+        "were tuned on seeds 100-104 (and LoCoMo samples 0-1), not on the seeds reported here.",
         "- The notes condition only differs when threads go idle mid-conversation; the "
         "cross-session benefit of notes is covered by unit tests, not by this table.",
         "- No error bars; per-seed rows above show the spread.",

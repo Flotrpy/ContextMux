@@ -37,6 +37,13 @@ class Settings(BaseModel):
     budget_tokens: int = 4000
     hook_budget_tokens: int = 900
     map_max_threads: int = 12
+    # Retrieval (contextual keys: Anthropic "contextual retrieval"; LongMemEval key expansion)
+    contextual_keys: bool = True
+    cross_thread: bool = True
+    cross_k: int = 40
+    recent_share: float = 0.5
+    cross_min_score: float = 0.15
+    cross_scan: int = 3000  # newest messages scanned by vector; keywords search all
 
     # Optional helper LLM (any OpenAI-compatible endpoint; Ollama by default). Off unless set.
     helper_base_url: str | None = None

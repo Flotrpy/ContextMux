@@ -3,7 +3,8 @@
 ```
 src/contextmux/
   text.py        tokens, token estimates, entities, owner and topic-shift cues (no model)
-  embed.py       hashing embedder (default) and optional sentence-transformers embedder
+  embed.py       hashing embedder (default), model2vec static and hybrid embedders (`fast`
+                 extra), sentence-transformers embedder (`embed` extra)
   store.py       one SQLite file: messages (+FTS5), threads, pins, notes (+FTS5), entity graph
   router.py      picks a thread for each message or starts a new one
   cards.py       thread card updates: rules, optional helper model, or explicit patches
@@ -16,13 +17,17 @@ src/contextmux/
   mcp_server.py  MCP server (works with MCP Python SDK 1.x and 2.x)
   server.py      OpenAI-compatible proxy (FastAPI)
   cli.py         command line
-bench/tanglebench/  benchmark generator, runner, report
+bench/tanglebench/  synthetic benchmark generator, runner, report
+bench/locomo/       evidence recall on the public LoCoMo dataset
 ```
 
 ## Data model
 
 - `messages`: id, `mid` (M-0001, stable within a conversation), conversation, space,
-  thread, role, speaker, text, time, vector.
+  thread, role, speaker, text, time, vector, and a contextual key vector.
+- `message_keys`: FTS5 index over each message's contextual key,
+  `"{thread title} (owner {owner}) | {speaker}: {text}"`, after Anthropic's contextual
+  retrieval. Search inside a thread and across threads uses these keys.
 - `threads`: the card fields plus a centroid vector and message count.
 - `pins`: text that is never dropped; per conversation or project-wide.
 - `notes`: long-term notes (summary, decision, fact, question, note) with owner, entities
@@ -44,6 +49,17 @@ owner starts a thread.
 
 1. Pinned items (always, even past the budget)
 2. Thread map and active card
-3. Newest messages of the active thread (up to 60% of what is left when there is more to add)
-4. Older messages of the active thread found by keyword + vector search
+3. Newest messages of the active thread (`recent_share` of what is left when there is more
+   to add)
+4. Older messages of the active thread found by keyword + vector search over contextual keys
 5. Long-term notes from other threads, filtered by owner
+6. Related messages from other threads and earlier sessions in the same space (keyword +
+   vector search, reciprocal rank fusion, owner filter when the prompt names an owner),
+   each labelled with its thread, owner and date, until the budget is used
+
+## Embedders
+
+Stored vectors record which embedder made them (`meta.embedder`). Opening a store with a
+different embedder re-embeds messages, keys, notes and thread centroids once.
+`hybrid` concatenates the hashing vector and the model2vec vector, weighted so the
+hashing part keeps exact names and numbers and the static model adds paraphrase matches.

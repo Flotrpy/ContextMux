@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Contextual retrieval: every message is also indexed with its thread title, owner and
+  speaker (`message_keys` FTS5 table and a key vector). Existing databases are migrated on
+  open.
+- Cross-thread slice: the context now ends with related messages from other threads and
+  earlier sessions in the same project, labelled with thread, owner and date, and filtered
+  by owner when the prompt names one.
+- Retrieved lines show their date, which helps "when did..." questions.
+- New embedders behind the `fast` extra: `m2v` (model2vec `minishlab/potion-base-8M`, static,
+  CPU only) and `hybrid` (hashing + model2vec). Changing embedder re-embeds stored memory.
+- Default budget split retuned on dev data: thread map limited to 5 other threads,
+  `recent_share` and `new_threshold` changed (see PLAN.md, v0.2).
+- `Keeper.ingest()` stores a message without building a context (faster bulk import).
+- LoCoMo evidence-recall benchmark (`bench/locomo`), data downloaded at run time.
+- Settings: `CONTEXTMUX_CROSS_THREAD`, `CONTEXTMUX_CROSS_K`, `CONTEXTMUX_RECENT_SHARE`,
+  `CONTEXTMUX_CONTEXTUAL_KEYS`, `CONTEXTMUX_CROSS_SCAN`, `CONTEXTMUX_CROSS_MIN_SCORE`.
+
 ## 0.1.0 (unreleased)
 
 - Router, thread cards, token-budgeted context builder with pins, archiver, hybrid

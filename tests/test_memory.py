@@ -75,3 +75,38 @@ def test_export_and_reset(keeper):
     assert data["threads"] and data["pins"]
     keeper.reset()
     assert keeper.threads() == []
+
+
+def test_switching_embedder_reembeds(tmp_path):
+    from contextmux.embed import HashEmbedder
+
+    db = tmp_path / "m.db"
+    with Keeper(db, settings=Settings(), embedder=HashEmbedder(512)) as k:
+        k.add_user_message("Help me plan my todo app. Let's use SQLite.")
+        k.close_thread()
+    with Keeper(db, settings=Settings(), embedder=HashEmbedder(256)) as k:
+        assert k.store.get_meta("embedder") == "hash-256"
+        assert len(k.store.thread_centroid(1)) == 256
+        assert all(len(v) == 256 for _, v in k.store.note_vectors(k.space))
+        assert k.recall("todo app database")
+
+
+def test_model2vec_embedder_if_installed():
+    import pytest
+
+    pytest.importorskip("model2vec")
+    import os
+
+    if os.environ.get("CONTEXTMUX_TEST_DOWNLOADS") != "1":
+        pytest.skip("set CONTEXTMUX_TEST_DOWNLOADS=1 to test models from Hugging Face")
+    from contextmux.embed import cosine, make_embedder
+
+    e = make_embedder("hybrid")
+    a, b, c = e.embed(
+        [
+            "My todo app stores data in SQLite.",
+            "Which database does the task app use?",
+            "We take the train to Montreal.",
+        ]
+    )
+    assert cosine(a, b) > cosine(a, c)

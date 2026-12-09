@@ -4,6 +4,7 @@ items into a token budget."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from .models import Message, Note, ThreadCard
 from .text import estimate_tokens
@@ -25,6 +26,7 @@ class ContextPackage:
     notes: list[Note]
     current: Message | None
     budget: int
+    cross: list[tuple[Message, str]] = field(default_factory=list)
     dropped: int = 0
     route_reason: str = ""
     extra: dict[str, object] = field(default_factory=dict)
@@ -46,12 +48,17 @@ class ContextPackage:
         if self.older:
             parts.append(
                 "EARLIER IN THIS THREAD (found by search):\n"
-                + "\n".join(f"[{m.mid}] {m.speaker}: {m.text}" for m in self.older)
+                + "\n".join(_msg_line(m) for m in self.older)
             )
         if self.notes:
             parts.append(
                 "LONG-TERM NOTES (from earlier threads):\n"
                 + "\n".join(_note_line(n) for n in self.notes)
+            )
+        if self.cross:
+            parts.append(
+                "RELATED MESSAGES FROM OTHER THREADS (check the owner before using them):\n"
+                + "\n".join(_msg_line(m, label) for m, label in self.cross)
             )
         return "\n\n".join(parts)
 
@@ -83,6 +90,11 @@ class ContextPackage:
             )
         if self.notes:
             parts.append("Recalled notes:\n" + "\n".join(_note_line(n) for n in self.notes))
+        if self.cross:
+            parts.append(
+                "Related messages from other threads (check the owner):\n"
+                + "\n".join(f"[{m.mid}, {label}] {_clip(m.text, 300)}" for m, label in self.cross)
+            )
         return "\n\n".join(parts)
 
     def tokens(self) -> int:
@@ -91,6 +103,7 @@ class ContextPackage:
     def message_ids(self) -> set[str]:
         """Every message id whose text reaches the model (used by the benchmark)."""
         ids = {m.mid for m in self.recent} | {m.mid for m in self.older}
+        ids |= {m.mid for m, _ in self.cross}
         for n in self.notes:
             ids.update(n.source_mids)
         pinned_mids = self.extra.get("pinned_mids", [])
@@ -102,6 +115,12 @@ class ContextPackage:
 def _clip(text: str, n: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def _msg_line(m: Message, label: str = "") -> str:
+    date = datetime.fromtimestamp(m.created).strftime("%Y-%m-%d")
+    tag = f"{m.mid}, {label}, {date}" if label else f"{m.mid}, {date}"
+    return f"[{tag}] {m.speaker}: {m.text}"
 
 
 def _note_line(n: Note) -> str:
@@ -120,11 +139,16 @@ def pack(
     current: Message | None,
     budget: int,
     map_max: int = 12,
+    cross: list[tuple[Message, str]] | None = None,
+    cross_max: int = 40,
+    recent_share: float = 0.5,
 ) -> ContextPackage:
-    """Fill the budget in priority order: pinned, map and card, newest thread messages
-    (at least 60% of what is left), then search hits from older parts of the thread, then
-    long-term notes. Pinned items are never dropped, even past the budget."""
+    """Fill the budget in priority order: pinned items, map and card, the newest messages of
+    the active thread (`recent_share` of what is left when there is more to add), search hits
+    from older parts of the thread, long-term notes, then related messages from other threads
+    and earlier sessions. Pinned items are never dropped, even past the budget."""
     others = others[:map_max]
+    cross = cross or []
     pkg = ContextPackage(
         active=active,
         others=others,
@@ -138,7 +162,8 @@ def pack(
     used = estimate_tokens(pkg.system_text()) + (estimate_tokens(current.text) if current else 0)
     left = max(0, budget - used)
 
-    recent_budget = int(left * 0.6) if (older_candidates or notes) else left
+    more = bool(older_candidates or notes or cross)
+    recent_budget = int(left * recent_share) if more else left
     recent: list[Message] = []
     cur_id = current.id if current else None
     for m in reversed(thread_msgs):
@@ -151,17 +176,20 @@ def pack(
         recent_budget -= t
         left -= t
     recent.reverse()
-    recent_ids = {m.id for m in recent}
-    dropped = sum(1 for m in thread_msgs if m.id not in recent_ids and m.id != cur_id)
+    seen = {m.id for m in recent}
+    dropped = sum(1 for m in thread_msgs if m.id not in seen and m.id != cur_id)
+    if cur_id is not None:
+        seen.add(cur_id)
 
     older: list[Message] = []
     for m in older_candidates:
-        if m.id in recent_ids or m.id == cur_id:
+        if m.id in seen:
             continue
-        t = estimate_tokens(m.text) + 8
-        if t > left * 0.5:
+        t = estimate_tokens(m.text) + 12
+        if t > left * 0.6:
             continue
         older.append(m)
+        seen.add(m.id)
         left -= t
     older.sort(key=lambda m: m.id)
 
@@ -173,6 +201,26 @@ def pack(
         kept_notes.append(n)
         left -= t
 
-    pkg.recent, pkg.older, pkg.notes = recent, older, kept_notes
+    kept_cross: list[tuple[Message, str]] = []
+    header = 16
+    for m, label in cross:
+        if len(kept_cross) >= cross_max:
+            break
+        if m.id in seen:
+            continue
+        t = (
+            estimate_tokens(m.text)
+            + estimate_tokens(label)
+            + 10
+            + (header if not kept_cross else 0)
+        )
+        if t > left:
+            continue
+        kept_cross.append((m, label))
+        seen.add(m.id)
+        left -= t
+    kept_cross.sort(key=lambda x: x[0].id)
+
+    pkg.recent, pkg.older, pkg.notes, pkg.cross = recent, older, kept_notes, kept_cross
     pkg.dropped = dropped - len(older)
     return pkg

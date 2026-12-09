@@ -39,3 +39,22 @@ def test_peek_does_not_store(keeper):
     n = len(keeper.store.messages(keeper.conversation))
     keeper.peek("What database does my todo app use?")
     assert len(keeper.store.messages(keeper.conversation)) == n
+
+
+def test_cross_thread_messages_fill_spare_budget(keeper):
+    keeper.add_user_message("My friend Zayd is building a game. Zayd's game uses Godot.")
+    keeper.add_user_message("Separately, I'm making a game too. My game uses Pygame.")
+    keeper.add_user_message("For my game, how many levels should there be?")
+    ctx = keeper.peek("Whose game uses Godot?", budget=1500)
+    assert any("Godot" in m.text for m, _ in ctx.cross) or any(
+        "Godot" in m.text for m in ctx.recent
+    )
+    assert "owner Zayd" in ctx.system_text()
+
+
+def test_cross_thread_respects_named_owner(keeper):
+    keeper.add_user_message("My friend Zayd is building a todo app. Zayd's app uses Postgres.")
+    keeper.add_user_message("Separately, my todo app uses SQLite.")
+    keeper.add_user_message("Separately, plan a trip to Montreal.")
+    ctx = keeper.peek("What database does Zayd's todo app use?", budget=1500)
+    assert all("owner Zayd" in label for _, label in ctx.cross)

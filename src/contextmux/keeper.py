@@ -56,6 +56,51 @@ class Keeper:
         self.retriever = Retriever(self.store)
         self.pin_first_message = pin_first_message
         self.last_route: RouteResult | None = None
+        self._check_embedder()
+
+    def _check_embedder(self) -> None:
+        """Vectors from different embedders cannot be compared. If this database was built
+        with another embedder, re-embed everything once."""
+        stored = self.store.get_meta("embedder")
+        if stored == self.embedder.name:
+            return
+        if stored is not None:
+            self.reembed()
+        self.store.set_meta("embedder", self.embedder.name)
+
+    def reembed(self, batch: int = 256) -> int:
+        """Recompute every stored vector with the current embedder. Returns rows updated."""
+        from .embed import mean, to_blob
+
+        db = self.store.db
+        rows = db.execute(
+            "SELECT m.id, m.text, COALESCE(k.key, m.text) AS key FROM messages m "
+            "LEFT JOIN message_keys k ON k.rowid = m.id"
+        ).fetchall()
+        for i in range(0, len(rows), batch):
+            chunk = rows[i : i + batch]
+            vecs = self.embedder.embed([r["text"] for r in chunk])
+            kvecs = self.embedder.embed([r["key"] for r in chunk])
+            db.executemany(
+                "UPDATE messages SET vec=?, kvec=? WHERE id=?",
+                [
+                    (to_blob(v), to_blob(kv), r["id"])
+                    for r, v, kv in zip(chunk, vecs, kvecs, strict=True)
+                ],
+            )
+        notes = db.execute("SELECT id, text FROM notes").fetchall()
+        for i in range(0, len(notes), batch):
+            chunk = notes[i : i + batch]
+            vecs = self.embedder.embed([r["text"] for r in chunk])
+            db.executemany(
+                "UPDATE notes SET vec=? WHERE id=?",
+                [(to_blob(v), r["id"]) for r, v in zip(chunk, vecs, strict=True)],
+            )
+        db.commit()
+        self.store._kvec_cache.clear()
+        for card in self.store.threads():
+            self.store.set_thread_centroid(card.id, mean(self.store.thread_vectors(card.id, 50)))
+        return len(rows) + len(notes)
 
     def close(self) -> None:
         self.store.close()
@@ -102,6 +147,26 @@ class Keeper:
         created: float | None = None,
     ) -> ContextPackage:
         """Store a user message in the right thread and return the context to send."""
+        msg, card, vec = self._ingest_user(text, speaker, created)
+        reason = self.last_route.reason if self.last_route else ""
+        return self.build_context(card, text, vec, current=msg, budget=budget, reason=reason)
+
+    def ingest(
+        self,
+        text: str,
+        *,
+        role: str = "user",
+        speaker: str | None = None,
+        created: float | None = None,
+    ) -> Message:
+        """Store a message without building context (for importing an existing chat)."""
+        if role == "user":
+            return self._ingest_user(text, speaker, created)[0]
+        return self.add_assistant_message(text, created=created)
+
+    def _ingest_user(
+        self, text: str, speaker: str | None, created: float | None
+    ) -> tuple[Message, ThreadCard, Vector]:
         speaker = speaker or self.speaker
         now = created if created is not None else time.time()
         self.archive_idle(now=now)
@@ -115,6 +180,7 @@ class Keeper:
             )
             result = result.model_copy(update={"thread_id": card.id})
         self.last_route = result
+        key, kvec = self._key(result.thread_id, speaker, text, vec)
         msg = self.store.add_message(
             conversation=self.conversation,
             space=self.space,
@@ -124,6 +190,8 @@ class Keeper:
             vec=vec,
             thread_id=result.thread_id,
             created=now,
+            key=key,
+            kvec=kvec,
         )
         if first and self.pin_first_message:
             self.store.add_pin(
@@ -134,22 +202,37 @@ class Keeper:
             )
         card = self._touch(result.thread_id, msg)
         self.router.update_centroid(card.id)
-        return self.build_context(card, text, vec, current=msg, budget=budget, reason=result.reason)
+        return msg, card, vec
+
+    def _key(
+        self, thread_id: int | None, speaker: str, text: str, vec: Vector
+    ) -> tuple[str, Vector]:
+        """Contextual key for indexing: the message plus its thread title and owner, so a
+        line like "It uses Postgres" is findable as part of "Zayd's todo app"."""
+        card = self.store.thread(thread_id) if thread_id is not None else None
+        if card is None or not self.s.contextual_keys:
+            return text, vec
+        key = f"{card.title} (owner {card.owner}) | {speaker}: {text}"
+        return key, self._embed(key)
 
     def add_assistant_message(
         self, text: str, *, thread_id: int | None = None, created: float | None = None
     ) -> Message:
         """Store the model's reply in the thread of the last user message."""
         tid = thread_id if thread_id is not None else self.last_thread_id
+        vec = self._embed(text)
+        key, kvec = self._key(tid, "assistant", text, vec)
         msg = self.store.add_message(
             conversation=self.conversation,
             space=self.space,
             role="assistant",
             speaker="assistant",
             text=text,
-            vec=self._embed(text),
+            vec=vec,
             thread_id=tid,
             created=created,
+            key=key,
+            kvec=kvec,
         )
         if tid is not None:
             self._touch(tid, msg)
@@ -220,7 +303,9 @@ class Keeper:
         pins = self.store.pins(self.space, self.conversation)
         thread_msgs = self.store.thread_messages(card.id) if card.id else []
         older = self._search_thread(text, vec, card.id) if card.id else []
-        owner = explicit_owner(text) or card.owner
+        named = explicit_owner(text)
+        cross = self._search_cross(text, vec, card.id, named) if self.s.cross_thread else []
+        owner = named or card.owner
         notes = [
             n
             for n, _ in self.retriever.search(text, vec, space=self.space, owner=owner)
@@ -236,20 +321,55 @@ class Keeper:
             current=current,
             budget=budget,
             map_max=self.s.map_max_threads,
+            cross=cross,
+            cross_max=self.s.cross_k,
+            recent_share=self.s.recent_share,
         )
         pkg.route_reason = reason
         pkg.extra["pinned_mids"] = [m for _, _, m in pins if m]
         return pkg
 
     def _search_thread(self, text: str, vec: Vector, thread_id: int, k: int = 6) -> list[Message]:
-        kw = [m.id for m, _ in self.store.search_messages(text, thread_id=thread_id, limit=20)]
-        msgs = self.store.thread_messages(thread_id)
-        vecs = self.store.message_vectors(m.id for m in msgs)
+        kw = self.store.search_keys(text, thread_id=thread_id, limit=20)
+        vecs = self.store.key_vectors(thread_id=thread_id)
         vs = sorted(((cosine(vec, v), mid) for mid, v in vecs.items()), reverse=True)
         fused = rrf([kw, [mid for s, mid in vs[:20] if s > 0.1]])
-        by_id = {m.id: m for m in msgs}
-        top = sorted(fused.items(), key=lambda x: -x[1])[:k]
-        return [by_id[i] for i, _ in top if i in by_id]
+        top = [i for i, _ in sorted(fused.items(), key=lambda x: -x[1])[:k]]
+        by_id = self.store.messages_by_ids(top)
+        return [by_id[i] for i in top if i in by_id]
+
+    def _search_cross(
+        self, text: str, vec: Vector, thread_id: int, named: str | None
+    ) -> list[tuple[Message, str]]:
+        """Messages from other threads and earlier sessions of this space that match the
+        query (hybrid keyword + vector over contextual keys). If the query names an owner,
+        only that owner's threads are searched."""
+        k = self.s.cross_k
+        exclude = thread_id or None
+        kw = self.store.search_keys(text, space=self.space, exclude_thread=exclude, limit=30)
+        vecs = self.store.key_vectors(
+            space=self.space, exclude_thread=exclude, limit=self.s.cross_scan
+        )
+        vs = sorted(((cosine(vec, v), mid) for mid, v in vecs.items()), reverse=True)
+        fused = rrf([kw, [mid for s, mid in vs[:30] if s > self.s.cross_min_score]])
+        ranked = [i for i, _ in sorted(fused.items(), key=lambda x: -x[1])]
+        msgs = self.store.messages_by_ids(ranked[: k * 4])
+        owners = {c.id: c.owner for c in self.store.threads(space=self.space)}
+        out: list[tuple[Message, str]] = []
+        for i in ranked[: k * 4]:
+            m = msgs.get(i)
+            if m is None or m.thread_id is None:
+                continue
+            owner = owners.get(m.thread_id, "?")
+            if named and owner.lower() != named.lower():
+                continue
+            label = f"T{m.thread_id}, owner {owner}"
+            if m.conversation != self.conversation:
+                label += ", earlier session"
+            out.append((m, label))
+            if len(out) >= k:
+                break
+        return out
 
     # -------------------------------------------------------------- threads
     def threads(

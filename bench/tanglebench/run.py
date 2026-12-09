@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from contextmux import Keeper, Settings
-from contextmux.embed import HashEmbedder, cosine
+from contextmux.embed import Embedder, cosine, make_embedder
 from contextmux.text import estimate_tokens
 
 from .generate import SPEAKER, generate
@@ -56,7 +56,7 @@ def cond_truncate(conv: list[dict], q: dict, budget: int, **_: object) -> dict:
 
 
 def cond_vector(
-    conv: list[dict], q: dict, budget: int, *, vecs: dict, emb: HashEmbedder, **_: object
+    conv: list[dict], q: dict, budget: int, *, vecs: dict, emb: Embedder, **_: object
 ) -> dict:
     """Plain vector RAG over every past message, same embedder as ContextMux."""
     qv = emb.embed([q["text"]])[0]
@@ -67,19 +67,19 @@ def cond_vector(
     return {"mids": [m["mid"] for m in kept], "tokens": used + budget - left}
 
 
-def replay(conv: list[dict], *, notes: bool) -> tuple[Keeper, float, list[int | None]]:
-    s = Settings(idle_minutes=120.0 if notes else 1e9)
-    k = Keeper(
-        ":memory:", conversation="bench", speaker=SPEAKER, settings=s, embedder=HashEmbedder()
-    )
+def replay(
+    conv: list[dict], *, notes: bool, emb: Embedder
+) -> tuple[Keeper, float, list[int | None]]:
+    s = Settings.from_env(idle_minutes=120.0 if notes else 1e9)
+    k = Keeper(":memory:", conversation="bench", speaker=SPEAKER, settings=s, embedder=emb)
     routed: list[int | None] = []
     t0 = time.perf_counter()
     for m in conv:
         if m["role"] == "user":
-            k.add_user_message(m["text"], created=m["ts"])
+            k.ingest(m["text"], created=m["ts"])
             routed.append(k.last_route.thread_id if k.last_route else None)
         else:
-            k.add_assistant_message(m["text"], created=m["ts"])
+            k.ingest(m["text"], role="assistant", created=m["ts"])
             routed.append(None)
     ms = (time.perf_counter() - t0) * 1000 / len(conv)
     if notes:
@@ -119,10 +119,12 @@ def routing_scores(labels: list[dict], routed: list[int | None]) -> dict:
     }
 
 
-def run(seeds: list[int], budgets: list[int], out: Path, min_msgs: int) -> dict:
+def run(
+    seeds: list[int], budgets: list[int], out: Path, min_msgs: int, embedder: str = "hash"
+) -> dict:
     raw_dir = out / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    emb = HashEmbedder()
+    emb = make_embedder(embedder)
     agg: dict[str, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
     routing: list[dict] = []
     ms_per_msg: dict[str, list[float]] = defaultdict(list)
@@ -136,8 +138,8 @@ def run(seeds: list[int], budgets: list[int], out: Path, min_msgs: int) -> dict:
         vecs = {
             m["mid"]: v for m, v in zip(conv, emb.embed([m["text"] for m in conv]), strict=True)
         }
-        k_threads, ms_t, routed = replay(conv, notes=False)
-        k_notes, ms_n, _ = replay(conv, notes=True)
+        k_threads, ms_t, routed = replay(conv, notes=False, emb=emb)
+        k_notes, ms_n, _ = replay(conv, notes=True, emb=emb)
         ms_per_msg["contextmux_threads"].append(ms_t)
         ms_per_msg["contextmux_notes"].append(ms_n)
         routing.append({"seed": seed, **routing_scores(labels, routed)})
@@ -194,6 +196,7 @@ def run(seeds: list[int], budgets: list[int], out: Path, min_msgs: int) -> dict:
 
     summary: dict = {
         "seeds": seeds,
+        "embedder": emb.name,
         "budgets": budgets,
         "min_messages": min_msgs,
         "conversation_tokens_mean": mean([float(x) for x in conv_tokens]),
@@ -238,8 +241,9 @@ def main() -> None:
     ap.add_argument("--budgets", type=int, nargs="+", default=[1000, 2000])
     ap.add_argument("--min-messages", type=int, default=240)
     ap.add_argument("--out", type=Path, default=Path("bench/results"))
+    ap.add_argument("--embedder", default="hash", help="hash, m2v, hybrid, hybrid@0.5, ...")
     args = ap.parse_args()
-    s = run(args.seeds, args.budgets, args.out, args.min_messages)
+    s = run(args.seeds, args.budgets, args.out, args.min_messages, args.embedder)
     print(
         json.dumps(
             {k: s[k] for k in ("routing", "ms_per_message", "conversation_tokens_mean")}, indent=2

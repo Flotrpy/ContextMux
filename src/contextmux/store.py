@@ -43,6 +43,10 @@ CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
   INSERT INTO messages_fts(messages_fts, rowid, text) VALUES ('delete', old.id, old.text);
 END;
 
+-- Contextual keys: each message indexed together with its thread title, owner and speaker
+-- (contextual retrieval / key expansion). rowid = messages.id.
+CREATE VIRTUAL TABLE IF NOT EXISTS message_keys USING fts5(key, tokenize='porter unicode61');
+
 CREATE TABLE IF NOT EXISTS pins (
   id INTEGER PRIMARY KEY,
   space TEXT NOT NULL,
@@ -123,7 +127,16 @@ class Store:
         self.db = sqlite3.connect(self.path, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(messages)")}
+        if "kvec" not in cols:
+            self.db.execute("ALTER TABLE messages ADD COLUMN kvec BLOB")
+        # Older databases: index messages that have no contextual key yet by their text.
+        self.db.execute(
+            "INSERT INTO message_keys(rowid, key) SELECT id, text FROM messages "
+            "WHERE id NOT IN (SELECT rowid FROM message_keys)"
+        )
         self.db.commit()
+        self._kvec_cache: dict[int, Vector] = {}
 
     def close(self) -> None:
         self.db.close()
@@ -159,14 +172,31 @@ class Store:
         vec: Vector,
         thread_id: int | None,
         created: float | None = None,
+        key: str | None = None,
+        kvec: Vector | None = None,
     ) -> Message:
         mid = self.next_mid(conversation)
         ts = created if created is not None else time.time()
+        kv = kvec if kvec is not None else vec
         cur = self.db.execute(
             "INSERT INTO messages(mid, conversation, space, thread_id, role, speaker, text, "
-            "created, vec) VALUES(?,?,?,?,?,?,?,?,?)",
-            (mid, conversation, space, thread_id, role, speaker, text, ts, to_blob(vec)),
+            "created, vec, kvec) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (
+                mid,
+                conversation,
+                space,
+                thread_id,
+                role,
+                speaker,
+                text,
+                ts,
+                to_blob(vec),
+                to_blob(kv),
+            ),
         )
+        mid_id = int(cur.lastrowid or 0)
+        self.db.execute("INSERT INTO message_keys(rowid, key) VALUES(?, ?)", (mid_id, key or text))
+        self._kvec_cache[mid_id] = kv
         self.db.commit()
         return self.message(int(cur.lastrowid or 0))  # type: ignore[return-value]
 
@@ -258,6 +288,86 @@ class Store:
         except sqlite3.OperationalError:
             return []
         return [(self._msg(r), float(r["rank"])) for r in rows]
+
+    def search_keys(
+        self,
+        query: str,
+        *,
+        conversation: str | None = None,
+        space: str | None = None,
+        thread_id: int | None = None,
+        exclude_thread: int | None = None,
+        limit: int = 30,
+    ) -> list[int]:
+        """Keyword search over contextual keys; returns message ids, best first."""
+        q = fts_query(query)
+        if not q:
+            return []
+        sql = (
+            "SELECT m.id FROM message_keys k JOIN messages m ON m.id = k.rowid "
+            "WHERE message_keys MATCH ?"
+        )
+        args: list[object] = [q]
+        for col, val in (
+            ("conversation", conversation),
+            ("space", space),
+            ("thread_id", thread_id),
+        ):
+            if val is not None:
+                sql += f" AND m.{col}=?"
+                args.append(val)
+        if exclude_thread is not None:
+            sql += " AND (m.thread_id IS NULL OR m.thread_id != ?)"
+            args.append(exclude_thread)
+        sql += " ORDER BY bm25(message_keys) LIMIT ?"
+        args.append(limit)
+        try:
+            return [r[0] for r in self.db.execute(sql, args).fetchall()]
+        except sqlite3.OperationalError:
+            return []
+
+    def key_vectors(
+        self,
+        *,
+        conversation: str | None = None,
+        space: str | None = None,
+        thread_id: int | None = None,
+        exclude_thread: int | None = None,
+        limit: int | None = None,
+    ) -> dict[int, Vector]:
+        """Contextual vectors of the selected messages, newest `limit` only (cached)."""
+        sql = "SELECT id, thread_id FROM messages WHERE 1=1"
+        args: list[object] = []
+        for col, val in (
+            ("conversation", conversation),
+            ("space", space),
+            ("thread_id", thread_id),
+        ):
+            if val is not None:
+                sql += f" AND {col}=?"
+                args.append(val)
+        if limit is not None:
+            sql += " ORDER BY id DESC LIMIT ?"
+            args.append(limit)
+        rows = self.db.execute(sql, args).fetchall()
+        ids = [r["id"] for r in rows if exclude_thread is None or r["thread_id"] != exclude_thread]
+        missing = [i for i in ids if i not in self._kvec_cache]
+        for start in range(0, len(missing), 500):
+            chunk = missing[start : start + 500]
+            q = ",".join("?" * len(chunk))
+            for r in self.db.execute(
+                f"SELECT id, COALESCE(kvec, vec) AS v FROM messages WHERE id IN ({q})", chunk
+            ):
+                self._kvec_cache[r["id"]] = from_blob(r["v"])
+        return {i: self._kvec_cache[i] for i in ids}
+
+    def messages_by_ids(self, ids: Iterable[int]) -> dict[int, Message]:
+        ids = list(ids)
+        if not ids:
+            return {}
+        q = ",".join("?" * len(ids))
+        rows = self.db.execute(f"SELECT * FROM messages WHERE id IN ({q})", ids).fetchall()
+        return {r["id"]: self._msg(r) for r in rows}
 
     def set_pinned(self, message_id: int, pinned: bool = True) -> None:
         self.db.execute("UPDATE messages SET pinned=? WHERE id=?", (int(pinned), message_id))
@@ -533,15 +643,29 @@ class Store:
     # -------------------------------------------------------------- admin
     def reset(self, space: str | None = None) -> None:
         if space is None:
-            for t in ("note_entities", "entities", "notes", "pins", "threads", "messages"):
+            for t in (
+                "note_entities",
+                "entities",
+                "notes",
+                "pins",
+                "threads",
+                "messages",
+                "message_keys",
+            ):
                 self.db.execute(f"DELETE FROM {t}")
+            self._kvec_cache.clear()
         else:
             self.db.execute(
                 "DELETE FROM note_entities WHERE note_id IN (SELECT id FROM notes WHERE space=?)",
                 (space,),
             )
+            self.db.execute(
+                "DELETE FROM message_keys WHERE rowid IN (SELECT id FROM messages WHERE space=?)",
+                (space,),
+            )
             for t in ("entities", "notes", "pins", "threads", "messages"):
                 self.db.execute(f"DELETE FROM {t} WHERE space=?", (space,))
+            self._kvec_cache.clear()
         self.db.commit()
 
     def spaces(self) -> list[str]:
