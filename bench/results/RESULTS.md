@@ -9,10 +9,10 @@ No language model is called: each condition builds the context it would send, an
 | Full history, cut at budget | 2000 | 0.450 | 0.000 | 0.480 | 0.600 | 0.794 | 1990 |
 | Plain vector search | 1000 | 0.875 | 0.200 | 0.960 | 1.000 | 0.548 | 998 |
 | Plain vector search | 2000 | 0.912 | 0.300 | 1.000 | 1.000 | 0.717 | 1998 |
-| ContextMux threads | 1000 | 0.787 | 1.000 | 0.800 | 0.650 | 0.266 | 726 |
-| ContextMux threads | 2000 | 0.875 | 1.000 | 0.940 | 0.650 | 0.281 | 1006 |
-| ContextMux threads + notes | 1000 | 0.787 | 1.000 | 0.800 | 0.650 | 0.266 | 730 |
-| ContextMux threads + notes | 2000 | 0.875 | 1.000 | 0.940 | 0.650 | 0.282 | 1011 |
+| ContextMux threads | 1000 | 0.863 | 1.000 | 0.800 | 0.950 | 0.314 | 757 |
+| ContextMux threads | 2000 | 0.950 | 1.000 | 0.920 | 1.000 | 0.338 | 1132 |
+| ContextMux threads + notes | 1000 | 0.875 | 1.000 | 0.820 | 0.950 | 0.311 | 766 |
+| ContextMux threads + notes | 2000 | 0.950 | 1.000 | 0.920 | 1.000 | 0.340 | 1153 |
 
 Evidence recall: share of questions whose answering message reached the context. Contamination: share of retrieved messages from a different topic than the one asked about (lower is better; decision and owner questions only).
 
@@ -20,35 +20,35 @@ Evidence recall: share of questions whose answering message reached the context.
 
 | Metric | Value |
 |---|---:|
-| Routing purity (messages in a thread that belong to its main topic) | 0.834 |
-| Routing completeness (messages of a topic that share one thread) | 0.919 |
-| Routing F1 | 0.870 |
-| Threads created per conversation (true topics) | 5.4 (5.0) |
-| Question routed to the right thread (budget 1000) | 0.757 |
-| Active card names the right owner (budget 1000) | 0.871 |
-| Question routed to the right thread (budget 2000) | 0.757 |
-| Active card names the right owner (budget 2000) | 0.871 |
-| Time added per message, threads only (ms) | 2.2 |
+| Routing purity (messages in a thread that belong to its main topic) | 0.869 |
+| Routing completeness (messages of a topic that share one thread) | 0.907 |
+| Routing F1 | 0.885 |
+| Threads created per conversation (true topics) | 6.4 (5.0) |
+| Question routed to the right thread (budget 1000) | 0.843 |
+| Active card names the right owner (budget 1000) | 0.914 |
+| Question routed to the right thread (budget 2000) | 0.843 |
+| Active card names the right owner (budget 2000) | 0.914 |
+| Time added per message, threads only (ms) | 1.7 |
 
 ## Per seed routing F1
 
 | Seed | Purity | Completeness | F1 | Threads | Topics |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 0.667 | 0.975 | 0.792 | 5 | 6 |
-| 1 | 0.767 | 0.925 | 0.838 | 4 | 4 |
-| 2 | 0.892 | 0.883 | 0.887 | 5 | 3 |
-| 3 | 0.717 | 0.983 | 0.829 | 4 | 4 |
+| 0 | 0.908 | 0.892 | 0.900 | 8 | 6 |
+| 1 | 0.800 | 0.933 | 0.862 | 6 | 4 |
+| 2 | 0.892 | 0.883 | 0.887 | 6 | 3 |
+| 3 | 0.725 | 0.958 | 0.825 | 5 | 4 |
 | 4 | 0.767 | 0.958 | 0.852 | 3 | 4 |
-| 5 | 0.925 | 0.958 | 0.941 | 7 | 7 |
-| 6 | 0.833 | 0.808 | 0.821 | 9 | 7 |
-| 7 | 0.900 | 0.892 | 0.896 | 6 | 5 |
-| 8 | 0.950 | 0.950 | 0.950 | 4 | 4 |
-| 9 | 0.925 | 0.858 | 0.890 | 7 | 6 |
+| 5 | 0.975 | 0.967 | 0.971 | 8 | 7 |
+| 6 | 0.858 | 0.800 | 0.828 | 9 | 7 |
+| 7 | 0.892 | 0.883 | 0.887 | 7 | 5 |
+| 8 | 0.958 | 0.950 | 0.954 | 5 | 4 |
+| 9 | 0.917 | 0.850 | 0.882 | 7 | 6 |
 
 ## Limits
 
 - Synthetic, template-written conversations; real chats are messier.
 - Evidence recall checks that the answer was available, not that a model used it.
-- One embedder (hashing). Router thresholds were tuned on seeds 100-104, not on the seeds reported here.
+- One embedder (hash-512). Router thresholds and budget split were tuned on seeds 100-104 (and LoCoMo samples 0-1), not on the seeds reported here.
 - The notes condition only differs when threads go idle mid-conversation; the cross-session benefit of notes is covered by unit tests, not by this table.
 - No error bars; per-seed rows above show the spread.
