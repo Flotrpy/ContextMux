@@ -1,0 +1,14 @@
+{
+  "name": "contextmux",
+  "description": "ContextMux: sorted topic threads and lasting local notes for Claude Code.",
+  "owner": { "name": "florpty" },
+  "plugins": [
+    {
+      "name": "contextmux",
+      "source": "./",
+      "description": "Files every prompt into a topic thread with an owner, keeps pinned items and the thread map through /compact, and recalls notes from earlier sessions. Local SQLite, no API keys.",
+      "category": "productivity",
+      "tags": ["memory", "context", "compaction"]
+    }
+  ]
+}

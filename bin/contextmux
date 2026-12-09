@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# Runs the ContextMux CLI from this checkout (used when the Claude Code plugin is enabled,
+# where bin/ is on the Bash PATH). Needs uv: https://docs.astral.sh/uv/
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+if command -v uv >/dev/null 2>&1; then
+  exec uv run --quiet --frozen --no-dev --project "$ROOT" contextmux "$@"
+fi
+if command -v python3 >/dev/null 2>&1 && python3 -c "import contextmux" 2>/dev/null; then
+  exec python3 -m contextmux "$@"
+fi
+echo "contextmux: install uv (https://docs.astral.sh/uv/) or 'pip install contextmux'" >&2
+exit 1
