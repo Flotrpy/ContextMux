@@ -1,0 +1,71 @@
+[project]
+name = "contextmux"
+version = "0.1.0"
+description = "Keeps long AI chats from mixing up topics: sorts messages into threads with owners and keeps lasting local notes. Works with Claude Code, any MCP client, or any OpenAI-compatible model."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "florpty" }]
+keywords = ["llm", "memory", "context", "mcp", "claude-code", "chatbot", "rag", "local-first"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "pydantic>=2.6",
+  "mcp>=1.2",
+]
+
+[project.optional-dependencies]
+# OpenAI-compatible proxy server (any chat app can point at it)
+server = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
+# Neural embeddings instead of the built-in hashing embedder
+embed = ["sentence-transformers>=3.0"]
+
+[project.urls]
+Homepage = "https://github.com/flotrpy/contextmux"
+Issues = "https://github.com/flotrpy/contextmux/issues"
+
+[project.scripts]
+contextmux = "contextmux.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "fastapi>=0.110",
+  "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/contextmux"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "bench"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+warn_unused_ignores = true
+ignore_missing_imports = true
+files = ["src/contextmux"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

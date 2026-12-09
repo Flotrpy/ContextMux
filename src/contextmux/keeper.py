@@ -1,0 +1,405 @@
+"""The public entry point: `Keeper` ties the router, cards, context builder, archiver and
+retriever together."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+from .archive import archive_thread
+from .cards import apply_patch, heuristic_patch, llm_patch, new_card_fields
+from .config import Settings
+from .context import ContextPackage, pack
+from .embed import Embedder, Vector, cosine, make_embedder
+from .llm import LLM, OpenAICompatLLM
+from .models import CardPatch, Message, Note, RouteResult, ThreadCard
+from .retrieve import Retriever, rrf
+from .router import Router
+from .store import Store
+from .text import explicit_owner, first_sentence
+
+
+class Keeper:
+    """Sorts a conversation into topic threads and keeps lasting notes.
+
+    >>> keeper = Keeper(":memory:")
+    >>> ctx = keeper.add_user_message("Help me plan my SQLite todo app", speaker="Affan")
+    >>> messages = ctx.to_openai_messages()       # send these to any chat model
+    >>> _ = keeper.add_assistant_message("Sure. Start with the schema.")
+    """
+
+    def __init__(
+        self,
+        path: str | Path | None = None,
+        *,
+        space: str = "default",
+        conversation: str = "default",
+        speaker: str | None = None,
+        settings: Settings | None = None,
+        embedder: Embedder | None = None,
+        helper: LLM | None = None,
+        pin_first_message: bool = True,
+    ) -> None:
+        self.s = settings or Settings.from_env()
+        self.store = Store(path if path is not None else self.s.db_path)
+        self.space = space
+        self.conversation = conversation
+        self.speaker = speaker or self.s.speaker
+        self.embedder: Embedder = embedder or make_embedder(self.s.embedder)
+        if helper is None and self.s.helper_base_url:
+            helper = OpenAICompatLLM(
+                self.s.helper_base_url, self.s.helper_model, timeout=self.s.helper_timeout
+            )
+        self.helper = helper
+        self.router = Router(self.store, self.s, helper)
+        self.retriever = Retriever(self.store)
+        self.pin_first_message = pin_first_message
+        self.last_route: RouteResult | None = None
+
+    def close(self) -> None:
+        self.store.close()
+
+    def __enter__(self) -> Keeper:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # ----------------------------------------------------------------- core
+    def _embed(self, text: str) -> Vector:
+        return self.embedder.embed([text])[0]
+
+    @property
+    def last_thread_id(self) -> int | None:
+        row = self.store.db.execute(
+            "SELECT thread_id FROM messages WHERE conversation=? AND thread_id IS NOT NULL "
+            "ORDER BY id DESC LIMIT 1",
+            (self.conversation,),
+        ).fetchone()
+        return int(row["thread_id"]) if row else None
+
+    def route(
+        self, text: str, vec: Vector | None = None, speaker: str | None = None
+    ) -> RouteResult:
+        """Decide where `text` would go without storing anything."""
+        vec = vec if vec is not None else self._embed(text)
+        result, _ = self.router.route(
+            text,
+            vec,
+            conversation=self.conversation,
+            last_thread=self.last_thread_id,
+            speaker=speaker or self.speaker,
+        )
+        return result
+
+    def add_user_message(
+        self,
+        text: str,
+        speaker: str | None = None,
+        *,
+        budget: int | None = None,
+        created: float | None = None,
+    ) -> ContextPackage:
+        """Store a user message in the right thread and return the context to send."""
+        speaker = speaker or self.speaker
+        now = created if created is not None else time.time()
+        self.archive_idle(now=now)
+        vec = self._embed(text)
+        first = not self.store.messages(self.conversation, limit=1)
+        result = self.route(text, vec, speaker)
+        if result.created:
+            fields = new_card_fields(text, speaker)
+            card = self.store.create_thread(
+                conversation=self.conversation, space=self.space, created=now, **fields
+            )
+            result = result.model_copy(update={"thread_id": card.id})
+        self.last_route = result
+        msg = self.store.add_message(
+            conversation=self.conversation,
+            space=self.space,
+            role="user",
+            speaker=speaker,
+            text=text,
+            vec=vec,
+            thread_id=result.thread_id,
+            created=now,
+        )
+        if first and self.pin_first_message:
+            self.store.add_pin(
+                self.space,
+                f"First request ({msg.mid}): {text.strip()}",
+                conversation=self.conversation,
+                source_mid=msg.mid,
+            )
+        card = self._touch(result.thread_id, msg)
+        self.router.update_centroid(card.id)
+        return self.build_context(card, text, vec, current=msg, budget=budget, reason=result.reason)
+
+    def add_assistant_message(
+        self, text: str, *, thread_id: int | None = None, created: float | None = None
+    ) -> Message:
+        """Store the model's reply in the thread of the last user message."""
+        tid = thread_id if thread_id is not None else self.last_thread_id
+        msg = self.store.add_message(
+            conversation=self.conversation,
+            space=self.space,
+            role="assistant",
+            speaker="assistant",
+            text=text,
+            vec=self._embed(text),
+            thread_id=tid,
+            created=created,
+        )
+        if tid is not None:
+            self._touch(tid, msg)
+        return msg
+
+    def peek(self, text: str, *, budget: int | None = None) -> ContextPackage:
+        """Context that `text` would get, without storing it (for questions and previews)."""
+        vec = self._embed(text)
+        result = self.route(text, vec)
+        if result.created:
+            f = new_card_fields(text, self.speaker)
+            card = ThreadCard(
+                id=0,
+                conversation=self.conversation,
+                space=self.space,
+                title=f["title"],
+                owner=f["owner"],
+                goal=f["goal"],
+            )
+        else:
+            card = self.store.thread(result.thread_id)  # type: ignore[assignment]
+            assert card is not None
+        tmp = Message(
+            id=-1,
+            mid="(new)",
+            conversation=self.conversation,
+            space=self.space,
+            thread_id=card.id,
+            role="user",
+            speaker=self.speaker,
+            text=text,
+            created=time.time(),
+        )
+        return self.build_context(card, text, vec, current=tmp, budget=budget, reason=result.reason)
+
+    def _touch(self, thread_id: int, msg: Message) -> ThreadCard:
+        card = self.store.thread(thread_id)
+        assert card is not None, f"thread {thread_id} not found"
+        card = apply_patch(card, heuristic_patch(msg))
+        card.last_active = msg.created
+        card.last_mid = msg.mid
+        card.n_messages += 1
+        if card.status == "paused":
+            card.status = "open"
+        self.store.save_card(card)
+        if self.helper and msg.role == "user":
+            n = self.store.card_counter(thread_id) + 1
+            self.store.set_card_counter(thread_id, n)
+            if n % self.s.card_update_every == 0:
+                patch = llm_patch(self.helper, card, self.store.thread_messages(thread_id, limit=8))
+                if patch is not None:
+                    card = apply_patch(card, patch)
+                    self.store.save_card(card)
+        return card
+
+    def build_context(
+        self,
+        card: ThreadCard,
+        text: str,
+        vec: Vector,
+        *,
+        current: Message | None,
+        budget: int | None = None,
+        reason: str = "",
+    ) -> ContextPackage:
+        budget = budget or self.s.budget_tokens
+        others = [c for c in self.store.threads(conversation=self.conversation) if c.id != card.id]
+        pins = self.store.pins(self.space, self.conversation)
+        thread_msgs = self.store.thread_messages(card.id) if card.id else []
+        older = self._search_thread(text, vec, card.id) if card.id else []
+        owner = explicit_owner(text) or card.owner
+        notes = [
+            n
+            for n, _ in self.retriever.search(text, vec, space=self.space, owner=owner)
+            if n.thread_id != card.id
+        ]
+        pkg = pack(
+            active=card,
+            others=others,
+            pinned=[p for _, p, _ in pins],
+            thread_msgs=thread_msgs,
+            older_candidates=older,
+            notes=notes,
+            current=current,
+            budget=budget,
+            map_max=self.s.map_max_threads,
+        )
+        pkg.route_reason = reason
+        pkg.extra["pinned_mids"] = [m for _, _, m in pins if m]
+        return pkg
+
+    def _search_thread(self, text: str, vec: Vector, thread_id: int, k: int = 6) -> list[Message]:
+        kw = [m.id for m, _ in self.store.search_messages(text, thread_id=thread_id, limit=20)]
+        msgs = self.store.thread_messages(thread_id)
+        vecs = self.store.message_vectors(m.id for m in msgs)
+        vs = sorted(((cosine(vec, v), mid) for mid, v in vecs.items()), reverse=True)
+        fused = rrf([kw, [mid for s, mid in vs[:20] if s > 0.1]])
+        by_id = {m.id: m for m in msgs}
+        top = sorted(fused.items(), key=lambda x: -x[1])[:k]
+        return [by_id[i] for i, _ in top if i in by_id]
+
+    # -------------------------------------------------------------- threads
+    def threads(
+        self, include_done: bool = True, all_conversations: bool = False
+    ) -> list[ThreadCard]:
+        if all_conversations:
+            return self.store.threads(space=self.space, include_done=include_done)
+        return self.store.threads(conversation=self.conversation, include_done=include_done)
+
+    def thread(self, thread_id: int) -> ThreadCard | None:
+        return self.store.thread(thread_id)
+
+    def thread_messages(self, thread_id: int, limit: int | None = None) -> list[Message]:
+        return self.store.thread_messages(thread_id, limit=limit)
+
+    def update_thread(self, thread_id: int | None, patch: CardPatch) -> ThreadCard:
+        tid = thread_id if thread_id is not None else self.last_thread_id
+        if tid is None:
+            raise ValueError("no thread yet")
+        card = self.store.thread(tid)
+        if card is None:
+            raise ValueError(f"thread {tid} not found")
+        card = apply_patch(card, patch)
+        self.store.save_card(card)
+        if card.status == "done":
+            archive_thread(self.store, self.embedder, card)
+        return card
+
+    def close_thread(self, thread_id: int | None = None) -> list[int]:
+        """Mark a thread done and archive it into long-term notes."""
+        tid = thread_id if thread_id is not None else self.last_thread_id
+        if tid is None:
+            return []
+        card = self.store.thread(tid)
+        if card is None:
+            return []
+        card.status = "done"
+        self.store.save_card(card)
+        return archive_thread(self.store, self.embedder, card)
+
+    def archive_idle(self, now: float | None = None) -> int:
+        """Pause and archive threads that have been quiet for `idle_minutes`."""
+        now = now if now is not None else time.time()
+        n = 0
+        for card in self.store.threads(conversation=self.conversation, include_done=False):
+            if now - card.last_active < self.s.idle_minutes * 60:
+                continue
+            if card.archived_at is not None and card.archived_at >= card.last_active:
+                continue
+            card.status = "paused"
+            self.store.save_card(card)
+            archive_thread(self.store, self.embedder, card)
+            n += 1
+        return n
+
+    def archive_conversation(self, conversation: str | None = None) -> int:
+        """Archive every thread of a conversation that changed since its last archive."""
+        n = 0
+        for card in self.store.threads(conversation=conversation or self.conversation):
+            if card.archived_at is not None and card.archived_at >= card.last_active:
+                continue
+            archive_thread(self.store, self.embedder, card)
+            n += 1
+        return n
+
+    def archive_stale_conversations(self) -> int:
+        """Archive threads from other conversations in this space (e.g. ended sessions)."""
+        n = 0
+        for card in self.store.threads(space=self.space):
+            if card.conversation == self.conversation:
+                continue
+            if card.archived_at is not None and card.archived_at >= card.last_active:
+                continue
+            archive_thread(self.store, self.embedder, card)
+            n += 1
+        return n
+
+    # --------------------------------------------------------------- memory
+    def recall(
+        self, query: str, *, owner: str | None = None, limit: int = 8
+    ) -> list[tuple[Note, float]]:
+        return self.retriever.search(
+            query, self._embed(query), space=self.space, owner=owner, limit=limit
+        )
+
+    def remember(
+        self,
+        text: str,
+        *,
+        kind: str = "note",
+        owner: str | None = None,
+        thread_id: int | None = None,
+        entities: list[str] | None = None,
+    ) -> int:
+        """Write a long-term note directly (and add decisions to the thread card)."""
+        from .text import extract_entities
+
+        tid = thread_id if thread_id is not None else self.last_thread_id
+        card = self.store.thread(tid) if tid is not None else None
+        if card is not None and kind == "decision":
+            card = apply_patch(card, CardPatch(add_decisions=[text]))
+            self.store.save_card(card)
+        return self.store.add_note(
+            space=self.space,
+            owner=owner or (card.owner if card else self.speaker),
+            kind=kind,
+            text=text,
+            vec=self._embed(text),
+            entities=entities or extract_entities(text),
+            thread_id=None,
+            conversation=self.conversation,
+        )
+
+    def pin(
+        self, text: str | None = None, *, mid: str | None = None, project_wide: bool = False
+    ) -> int:
+        """Pin text (or an existing message by id) so it is never dropped from context."""
+        source = None
+        if mid:
+            m = self.store.message_by_mid(self.conversation, mid)
+            if m is None:
+                raise ValueError(f"message {mid} not found")
+            self.store.set_pinned(m.id)
+            text, source = (text or m.text), m.mid
+        if not text:
+            raise ValueError("nothing to pin")
+        conv = None if project_wide else self.conversation
+        return self.store.add_pin(self.space, text.strip(), conversation=conv, source_mid=source)
+
+    def pins(self) -> list[tuple[int, str, str | None]]:
+        return self.store.pins(self.space, self.conversation)
+
+    def unpin(self, pin_id: int) -> bool:
+        return self.store.remove_pin(pin_id)
+
+    # ---------------------------------------------------------------- admin
+    def export(self) -> dict[str, Any]:
+        return {
+            "space": self.space,
+            "conversation": self.conversation,
+            "threads": [c.model_dump() for c in self.store.threads(space=self.space)],
+            "notes": [n.model_dump() for n in self.store.notes(self.space)],
+            "pins": [{"id": i, "text": t, "source": s} for i, t, s in self.pins()],
+            "graph": self.store.graph(self.space),
+        }
+
+    def reset(self, everything: bool = False) -> None:
+        self.store.reset(None if everything else self.space)
+
+    def summary_line(self) -> str:
+        cards = self.threads(include_done=False)
+        notes = len(self.store.notes(self.space))
+        return f"{len(cards)} open threads, {notes} notes in space {first_sentence(self.space, 60)}"

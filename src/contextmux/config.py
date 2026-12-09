@@ -1,0 +1,67 @@
+"""Settings, read from CONTEXTMUX_* environment variables with sensible local defaults."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+
+def default_home() -> Path:
+    return Path(os.environ.get("CONTEXTMUX_HOME", Path.home() / ".contextmux"))
+
+
+class Settings(BaseModel):
+    db_path: Path = Field(default_factory=lambda: default_home() / "memory.db")
+    embedder: str = "hash"
+    speaker: str = "user"
+
+    # Router
+    join_threshold: float = 0.30
+    new_threshold: float = 0.16
+    tie_margin: float = 0.04
+    recent_window: int = 6
+    owner_bonus: float = 0.10
+    owner_penalty: float = 0.35
+    entity_bonus: float = 0.06
+    shift_penalty: float = 0.12
+    recency_bonus: float = 0.05
+    stick_margin: float = 0.20
+
+    # Thread cards
+    card_update_every: int = 4
+    idle_minutes: float = 120.0
+
+    # Context building
+    budget_tokens: int = 4000
+    hook_budget_tokens: int = 900
+    map_max_threads: int = 12
+
+    # Optional helper LLM (any OpenAI-compatible endpoint; Ollama by default). Off unless set.
+    helper_base_url: str | None = None
+    helper_model: str = "qwen2.5:3b"
+    helper_timeout: float = 20.0
+
+    # Upstream chat model for `contextmux chat` and `contextmux serve`.
+    upstream_base_url: str = "http://localhost:11434/v1"
+    upstream_model: str = "qwen2.5:3b"
+
+    @classmethod
+    def from_env(cls, **overrides: object) -> Settings:
+        data: dict[str, object] = {}
+        for name, field in cls.model_fields.items():
+            raw = os.environ.get("CONTEXTMUX_" + name.upper())
+            if raw is None:
+                continue
+            ann = field.annotation
+            if ann in (int,):
+                data[name] = int(raw)
+            elif ann in (float,):
+                data[name] = float(raw)
+            else:
+                data[name] = raw
+        if "CONTEXTMUX_DB" in os.environ:
+            data["db_path"] = os.environ["CONTEXTMUX_DB"]
+        data.update({k: v for k, v in overrides.items() if v is not None})
+        return cls.model_validate(data)

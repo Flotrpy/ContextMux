@@ -1,0 +1,77 @@
+from contextmux import CardPatch, Keeper, Settings
+
+
+def test_close_thread_writes_notes_with_owner(keeper):
+    keeper.add_user_message("My friend Zayd is building a todo app. Let's use Postgres for it.")
+    tid = keeper.last_thread_id
+    ids = keeper.close_thread(tid)
+    assert ids
+    notes = keeper.store.notes(keeper.space)
+    assert {n.owner for n in notes} == {"Zayd"}
+    assert any(n.kind == "decision" and "Postgres" in n.text for n in notes)
+    assert keeper.thread(tid).status == "done"
+
+
+def test_recall_filters_by_owner(tmp_path):
+    db = tmp_path / "m.db"
+    s = Settings()
+    with Keeper(db, conversation="s1", speaker="Affan", settings=s) as k:
+        k.add_user_message("I'm building a todo app. Let's use SQLite for my todo app.")
+        k.add_user_message(
+            "My friend Zayd is building a todo app. We decided Zayd's todo app will use Postgres."
+        )
+        k.archive_conversation()
+    with Keeper(db, conversation="s2", speaker="Affan", settings=s) as k:
+        zayd = k.recall("Zayd's todo app database")
+        assert zayd and all(n.owner == "Zayd" for n, _ in zayd)
+        assert any("Postgres" in n.text for n, _ in zayd)
+        mine = k.recall("todo app database", owner="Affan")
+        assert mine and all(n.owner == "Affan" for n, _ in mine)
+        # Notes from an earlier session reach the context of a new one.
+        ctx = k.add_user_message("What database did we pick for my todo app?")
+        assert any("SQLite" in n.text for n in ctx.notes)
+        assert not any("Postgres" in n.text for n in ctx.notes)
+
+
+def test_idle_threads_are_archived(keeper):
+    keeper.add_user_message("Plan my garden: let's use drip irrigation.", created=1000.0)
+    keeper.add_user_message(
+        "Separately, my essay is about a bakery job.", created=1000.0 + 3 * 3600
+    )
+    garden = keeper.store.threads(conversation=keeper.conversation)[-1]
+    assert garden.status == "paused" and garden.archived_at is not None
+    assert any("drip irrigation" in n.text for n in keeper.store.notes(keeper.space))
+
+
+def test_update_thread_and_remember(keeper):
+    keeper.add_user_message("Help me plan my robot arm.")
+    card = keeper.update_thread(None, CardPatch(title="Robot arm", add_decisions=["Use ESP32"]))
+    assert card.title == "Robot arm" and "Use ESP32" in card.decisions
+    nid = keeper.remember("Servos need a separate 6V supply", kind="fact")
+    assert keeper.store.note(nid).text.startswith("Servos")
+    assert keeper.recall("servo power supply")
+
+
+def test_graph_links_entities(keeper):
+    keeper.add_user_message("My robot arm uses an ESP32 and MicroPython. Let's use MicroPython.")
+    keeper.close_thread()
+    g = keeper.store.graph(keeper.space)
+    assert "MicroPython" in g.get("ESP32", []) or "ESP32" in g.get("MicroPython", [])
+
+
+def test_pins_project_wide(tmp_path):
+    db = tmp_path / "m.db"
+    with Keeper(db, conversation="a", settings=Settings()) as k:
+        k.pin("Always use uv, never pip", project_wide=True)
+        k.pin("Only for this session")
+    with Keeper(db, conversation="b", settings=Settings(), pin_first_message=False) as k:
+        texts = [t for _, t, _ in k.pins()]
+        assert texts == ["Always use uv, never pip"]
+
+
+def test_export_and_reset(keeper):
+    keeper.add_user_message("Help me plan my todo app with SQLite.")
+    data = keeper.export()
+    assert data["threads"] and data["pins"]
+    keeper.reset()
+    assert keeper.threads() == []
