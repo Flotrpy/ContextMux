@@ -30,7 +30,8 @@ def render_one(tag: str, s: dict) -> list[str]:
         "",
         f"Embedder `{s['embedder']}`, LoCoMo sample indexes {idx} "
         f"({', '.join(s['samples'])}), {s['questions_per_condition_budget']} questions, "
-        f"{s['ms_per_message']:.1f} ms per stored message, Python {s['python']}.",
+        f"{s['ms_per_message']:.1f} ms per stored message, Python {s['python']}."
+        + (f" Code: {s['code']}." if s.get("code") else ""),
         "",
         "Share of questions whose evidence turns all reached the context:",
         "",

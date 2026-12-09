@@ -1,0 +1,139 @@
+{
+  "embedder": "hash",
+  "budgets": [
+    1000,
+    2000,
+    4000
+  ],
+  "samples": [
+    "conv-41",
+    "conv-42",
+    "conv-43",
+    "conv-44",
+    "conv-47",
+    "conv-48",
+    "conv-49",
+    "conv-50"
+  ],
+  "sample_indexes": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "questions_per_condition_budget": 1301,
+  "ms_per_message": 13.670473153881435,
+  "python": "3.13.18",
+  "conditions": {
+    "truncate": {
+      "1000": {
+        "recall_all": 0.029208301306687164,
+        "recall_any": 0.0415065334358186,
+        "by_type": {
+          "multi-hop": 0.0,
+          "temporal": 0.027237354085603113,
+          "open-domain": 0.02564102564102564,
+          "single-hop": 0.039889958734525444
+        },
+        "tokens_mean": 970.8554957724828
+      },
+      "2000": {
+        "recall_all": 0.0668716372021522,
+        "recall_any": 0.10146041506533436,
+        "by_type": {
+          "multi-hop": 0.0,
+          "temporal": 0.058365758754863814,
+          "open-domain": 0.05128205128205128,
+          "single-hop": 0.09353507565337002
+        },
+        "tokens_mean": 1984.9823212913143
+      },
+      "4000": {
+        "recall_all": 0.1345119139123751,
+        "recall_any": 0.19446579554189086,
+        "by_type": {
+          "multi-hop": 0.02510460251046025,
+          "temporal": 0.1517509727626459,
+          "open-domain": 0.07692307692307693,
+          "single-hop": 0.17056396148555708
+        },
+        "tokens_mean": 3984.1237509607995
+      }
+    },
+    "vector_rag": {
+      "1000": {
+        "recall_all": 0.42890084550345886,
+        "recall_any": 0.5295926210607225,
+        "by_type": {
+          "multi-hop": 0.06276150627615062,
+          "temporal": 0.47470817120622566,
+          "open-domain": 0.16666666666666666,
+          "single-hop": 0.5612104539202201
+        },
+        "tokens_mean": 997.7640276710223
+      },
+      "2000": {
+        "recall_all": 0.5088393543428132,
+        "recall_any": 0.6341275941583397,
+        "by_type": {
+          "multi-hop": 0.09205020920502092,
+          "temporal": 0.5680933852140078,
+          "open-domain": 0.20512820512820512,
+          "single-hop": 0.657496561210454
+        },
+        "tokens_mean": 1997.870099923136
+      },
+      "4000": {
+        "recall_all": 0.595695618754804,
+        "recall_any": 0.7378939277478862,
+        "by_type": {
+          "multi-hop": 0.17154811715481172,
+          "temporal": 0.6731517509727627,
+          "open-domain": 0.2948717948717949,
+          "single-hop": 0.7400275103163686
+        },
+        "tokens_mean": 3997.774019984627
+      }
+    },
+    "contextmux": {
+      "1000": {
+        "recall_all": 0.08455034588777863,
+        "recall_any": 0.11837048424289008,
+        "by_type": {
+          "multi-hop": 0.0041841004184100415,
+          "temporal": 0.07003891050583658,
+          "open-domain": 0.038461538461538464,
+          "single-hop": 0.12104539202200826
+        },
+        "tokens_mean": 921.4335126825519
+      },
+      "2000": {
+        "recall_all": 0.09992313604919292,
+        "recall_any": 0.13758647194465795,
+        "by_type": {
+          "multi-hop": 0.0041841004184100415,
+          "temporal": 0.08171206225680934,
+          "open-domain": 0.0641025641025641,
+          "single-hop": 0.14167812929848694
+        },
+        "tokens_mean": 1292.7478862413527
+      },
+      "4000": {
+        "recall_all": 0.10530361260568794,
+        "recall_any": 0.14757878554957723,
+        "by_type": {
+          "multi-hop": 0.0041841004184100415,
+          "temporal": 0.0933852140077821,
+          "open-domain": 0.0641025641025641,
+          "single-hop": 0.14718019257221457
+        },
+        "tokens_mean": 1543.206764027671
+      }
+    }
+  },
+  "code": "v0.1 (commit 18a5fcc), same runner with add_user_message in place of ingest"
+}
