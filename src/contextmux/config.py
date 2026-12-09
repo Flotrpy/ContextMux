@@ -19,7 +19,7 @@ class Settings(BaseModel):
 
     # Router
     join_threshold: float = 0.30
-    new_threshold: float = 0.16
+    new_threshold: float = 0.26
     tie_margin: float = 0.04
     recent_window: int = 6
     owner_bonus: float = 0.10
@@ -36,12 +36,12 @@ class Settings(BaseModel):
     # Context building
     budget_tokens: int = 4000
     hook_budget_tokens: int = 900
-    map_max_threads: int = 12
+    map_max_threads: int = 5
     # Retrieval (contextual keys: Anthropic "contextual retrieval"; LongMemEval key expansion)
     contextual_keys: bool = True
     cross_thread: bool = True
     cross_k: int = 40
-    recent_share: float = 0.5
+    recent_share: float = 0.35
     cross_min_score: float = 0.15
     cross_scan: int = 3000  # newest messages scanned by vector; keywords search all
 
