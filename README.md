@@ -1,0 +1,301 @@
+# ContextMux
+
+**Keeps long AI chats from mixing up topics, and remembers what was decided.**
+
+ContextMux sits between you and a chat model. It files every message into a topic thread,
+gives each thread a short card (owner, goal, decisions, open questions), and hands the model
+the right thread plus a one-line map of the others instead of one long pile. Finished
+threads become local notes that come back when the topic does.
+
+It works with any model and any client: Claude Code (first-class plugin), Claude Desktop or
+any other MCP client, any OpenAI-compatible chat app (through a local proxy), or your own
+Python code. Everything is stored in one local SQLite file. No API keys, no paid services,
+no model download needed.
+
+```
+You: Help me plan my todo app. Let's use SQLite.
+You: My friend Zayd is building a todo app too; Zayd's app uses Postgres.
+You: Separately, plan a trip to Montreal in March.
+```
+
+What Claude Code receives with the third prompt (real output of the hook):
+
+```
+[ContextMux] This prompt was filed under T3 ('Plan a trip to Montreal in March.'), a new thread.
+
+Thread map (topic change signalled, weak match):
+ACTIVE  T3 'Plan a trip to Montreal in March.' | owner user | open
+other   T2 "My friend Zayd is building a todo app too; Zayd's app uses…" | owner Zayd | open
+other   T1 'Help me plan my todo app.' | owner user | open | latest decision: Let's use SQLite.
+
+Active card:
+T3: Plan a trip to Montreal in March.
+  owner: user
+  status: open
+  goal: Plan a trip to Montreal in March.
+  mentions: Montreal
+```
+
+## The problem
+
+A long chat puts every message on one pile. The model grabs the wrong paper: it answers
+about your project with facts from your friend's, or it loses your first message when the
+pile gets too tall and the start is cut off (context truncation, or compaction in Claude
+Code). ContextMux sorts the pile into labelled folders and keeps the important sheets
+pinned.
+
+## Quick start: Claude Code
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (free). Then, inside
+Claude Code:
+
+```
+/plugin marketplace add Flotrpy/ContextMux
+/plugin install contextmux@contextmux
+```
+
+On Claude Code 2.1.275 or later this also works in one step:
+
+```
+/plugin install contextmux --marketplace Flotrpy/ContextMux
+```
+
+Restart Claude Code. From then on, in every project:
+
+| When | What ContextMux does |
+|---|---|
+| You send a prompt | Files it into a topic thread. If there is more than one topic, adds the thread map and any recalled notes to Claude's context (a few hundred tokens). |
+| Claude replies | Stores the reply in the same thread. |
+| Before `/compact` | Tells the summary to keep every thread, owner, decision and pin word for word. |
+| After `/compact` or resume | Re-injects the thread map, the active card and pinned items. |
+| Session ends | Archives the session's threads into notes for this project. |
+| Next session | Shows recent threads from earlier sessions; recalls matching notes per prompt. |
+
+Claude also gets an MCP server with tools (`recall`, `update_thread`, `remember`, `pin`,
+`close_thread`, `list_threads`, ...) and these slash commands:
+
+| Command | Does |
+|---|---|
+| `/contextmux:threads [all]` | show the thread map |
+| `/contextmux:thread <id> [title: ...] [owner: ...]` | show a card, or fix it |
+| `/contextmux:recall <query> [owner:<name>]` | search notes from earlier threads and sessions |
+| `/contextmux:remember <text>` | save a lasting decision or fact |
+| `/contextmux:pin <text \| M-0042 \| --project text>` | never drop this, even after `/compact` |
+| `/contextmux:close-thread [id]` | finish a topic and archive it |
+
+Set your name so threads show you as the owner instead of `user`:
+
+```bash
+export CONTEXTMUX_SPEAKER="Sam"
+```
+
+**Without the plugin system** (for example after `pip install`), this writes the same hooks
+into `~/.claude/settings.json` and registers the MCP server:
+
+```bash
+contextmux claude install            # --scope project for one repo only
+```
+
+`contextmux claude uninstall` removes exactly what it added.
+
+## Other ways to use it
+
+### Install
+
+ContextMux is not on PyPI yet. Install from GitHub:
+
+```bash
+pip install "git+https://github.com/Flotrpy/ContextMux"
+```
+
+or run it without installing:
+
+```bash
+uvx --from "git+https://github.com/Flotrpy/ContextMux" contextmux --help
+```
+
+### Any MCP client (Claude Desktop, Cursor, Zed, ...)
+
+Add this to the client's MCP config (for Claude Desktop: `claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "contextmux": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Flotrpy/ContextMux", "contextmux", "mcp"]
+    }
+  }
+}
+```
+
+Clients without hooks call `route_message` before answering and `record_reply` after; the
+server's instructions tell the model how. See [examples/](examples/).
+
+### Any OpenAI-compatible chat app (Open WebUI, LM Studio, scripts, ...)
+
+```bash
+pip install "contextmux[server] @ git+https://github.com/Flotrpy/ContextMux"
+contextmux serve --upstream http://localhost:11434/v1     # Ollama, llama.cpp, vLLM, ...
+```
+
+Point the app's base URL at `http://127.0.0.1:8787/v1`. ContextMux sorts each chat and
+forwards a budgeted, sorted context to the real model. Send the header
+`X-ContextMux-Conversation: <id>` to keep separate chats apart. Streaming works.
+`GET /threads` and `GET /threads/{id}` show what it did.
+
+### Terminal chat with a local model
+
+```bash
+ollama pull qwen2.5:3b
+contextmux chat                      # /threads, /recall, /pin, /close inside the chat
+```
+
+### Python
+
+```python
+from contextmux import Keeper
+
+keeper = Keeper("memory.db", speaker="Sam")
+ctx = keeper.add_user_message("Help me plan my todo app. Let's use SQLite.")
+messages = ctx.to_openai_messages(system_prompt="You are helpful.")  # send to any model
+keeper.add_assistant_message(reply)
+
+keeper.threads()  # thread cards
+keeper.recall("todo app database")  # long-term notes
+keeper.pin("Always answer in under 150 words")
+keeper.close_thread()  # archive the active thread into notes
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  M[New message] --> R[Router<br/>picks a thread]
+  R --> C[Thread cards<br/>owner, goal, decisions]
+  C --> B[Context builder<br/>map + right thread + pins]
+  B --> L[Any chat model]
+  C -- thread done or idle --> A[Archiver]
+  A --> N[(Notes + entity graph<br/>SQLite)]
+  N --> T[Retriever<br/>keywords + vectors + graph]
+  T --> B
+```
+
+1. **Router.** Each message is embedded and compared with every open thread (its centroid,
+   its recent messages, its card's entities and owner). A clear match joins that thread; a
+   weak match starts a new one. A newly named person ("my friend Zayd is building...")
+   starts their own thread; "my app" never goes to someone else's. Short follow-ups ("yes,
+   do that") stay in the current thread; "separately" or "on another note" leans new. An
+   optional small local model breaks close ties.
+2. **Thread cards.** Title, owner, goal, status, decisions, open questions and entities,
+   updated on every message by cheap rules, or by a helper model, or by Claude itself
+   through `update_thread`.
+3. **Context builder.** Within a token budget: pinned items (never dropped, including your
+   first message), the thread map, the active card, the newest messages of the active
+   thread, older messages of that thread found by search, and matching notes.
+4. **Archiver.** Done or idle threads become notes: a summary, each decision, open
+   questions, linked by the people, projects and tools they mention.
+5. **Retriever.** SQLite FTS5 keywords, vector similarity and a one-to-two-hop walk through
+   the entity graph, merged with reciprocal rank fusion and filtered by owner, so one
+   person's project never answers for another's.
+
+The default embedder is a built-in hashing embedder: instant, deterministic, no download.
+For paraphrase-heavy chats, install the `embed` extra and set
+`CONTEXTMUX_EMBEDDER=st:BAAI/bge-small-en-v1.5`.
+
+## Results
+
+From [TangleBench](bench/), a generator of tangled chats included in this repo: 10
+conversations (seeds 0-9), each weaving 3 to 8 topics over 240 messages (about 4,560
+tokens), with two similar projects owned by different people, a topic that returns after a
+three-hour gap, and an important first message. No model is called; each strategy builds
+the context it would send, and the score checks whether the message that answers each
+question reached that context. Full table, per-seed rows and limits:
+[bench/results/RESULTS.md](bench/results/RESULTS.md).
+
+| Strategy (1,000-token budget) | Answer in context | First message in context | Off-topic share of context | Tokens sent |
+|---|---:|---:|---:|---:|
+| Full history, cut at budget | 0.225 | 0.000 | 0.793 | 991 |
+| Plain vector search | 0.875 | 0.200 | 0.548 | 998 |
+| ContextMux threads | 0.787 | 1.000 | 0.266 | 726 |
+
+What this shows, plainly: cutting the history loses most answers. Plain vector search finds
+the answering message more often than ContextMux (0.875 vs 0.787), but half of what it sends
+is about other topics; ContextMux sends about a quarter off-topic and keeps the first
+message every time. ContextMux routing reaches F1 0.870 (purity 0.834, completeness 0.919).
+Its weak spot is the twin projects: owner questions found their answer 0.650 of the time.
+Notes added nothing inside one conversation here; they matter across sessions, which this
+table does not measure.
+
+Reproduce (about 15 seconds on a laptop CPU):
+
+```bash
+uv run python -m bench.tanglebench.run --seeds 0 1 2 3 4 5 6 7 8 9
+uv run python -m bench.tanglebench.report
+```
+
+## Configuration
+
+All settings are environment variables; none are required.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONTEXTMUX_HOME` | `~/.contextmux` | where the database, hook log and session state live |
+| `CONTEXTMUX_DB` | `$CONTEXTMUX_HOME/memory.db` | the SQLite file |
+| `CONTEXTMUX_SPEAKER` | `user` | your name, used as the owner of your threads |
+| `CONTEXTMUX_SPACE` | git root of the current folder | memory space (one per project) |
+| `CONTEXTMUX_EMBEDDER` | `hash` | `hash`, `hash:1024` or `st:<sentence-transformers model>` |
+| `CONTEXTMUX_BUDGET_TOKENS` | `4000` | context budget for the proxy, chat and library |
+| `CONTEXTMUX_HOOK_BUDGET_TOKENS` | `900` | budget for what Claude Code hooks add per prompt |
+| `CONTEXTMUX_IDLE_MINUTES` | `120` | quiet time before a thread is paused and archived |
+| `CONTEXTMUX_HELPER_BASE_URL` | off | OpenAI-compatible endpoint for the optional helper model (e.g. `http://localhost:11434/v1`) |
+| `CONTEXTMUX_HELPER_MODEL` | `qwen2.5:3b` | helper model for card updates and tie-breaks |
+| `CONTEXTMUX_UPSTREAM_BASE_URL` | `http://localhost:11434/v1` | model for `chat` and `serve` |
+| `CONTEXTMUX_UPSTREAM_MODEL` | `qwen2.5:3b` | |
+
+Router thresholds (`CONTEXTMUX_JOIN_THRESHOLD`, `CONTEXTMUX_NEW_THRESHOLD`, ...) are listed
+in [src/contextmux/config.py](src/contextmux/config.py).
+
+## Your data
+
+One SQLite file you can open, back up or delete. Inspect it with `contextmux threads --all`,
+`contextmux export`, or any SQLite browser. `contextmux reset --yes` deletes the current
+project's memory; `--everything` deletes all of it. Nothing leaves your machine unless you
+point the helper or upstream model at a hosted endpoint.
+
+## Limits
+
+- Routing uses heuristics plus embeddings, not understanding. It can merge two similar
+  topics or split one; fix a card with `update_thread` or `/contextmux:thread`.
+- The default hashing embedder matches words, not meaning. Paraphrases with no shared words
+  route poorly unless you switch to a neural embedder.
+- Owner detection reads patterns like "Zayd's app" and "my friend Zayd"; other phrasings
+  fall back to the speaker.
+- The benchmark is synthetic and template-written, single run per seed, no error bars, and
+  checks whether evidence reached the context, not whether a model answered correctly.
+- Tested with Python 3.13, Claude Code 2.1.340 and MCP Python SDK 2.3.0 on Linux. CI covers
+  Python 3.11 to 3.13 on Linux, macOS and Windows.
+
+## Development
+
+```bash
+git clone https://github.com/Flotrpy/ContextMux && cd ContextMux
+uv sync
+uv run pytest
+uv run ruff check . && uv run mypy
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [PLAN.md](PLAN.md) for design decisions and
+[docs/](docs/) for details on the Claude Code integration and the architecture.
+
+## Credits
+
+The long-term half builds on the idea behind [Mnemo](https://github.com/zaydmulani09/mnemo),
+a local knowledge-graph memory server for chatbots. ContextMux adds embeddings and routes the
+live conversation into threads. The Membox paper (2026), which groups consecutive same-topic
+turns into memory boxes, is the closest research idea; ContextMux lets topics interleave and
+return, and tracks owners.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

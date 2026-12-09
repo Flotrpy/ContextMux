@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "contextmux": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Flotrpy/ContextMux", "contextmux", "mcp"],
+      "env": { "CONTEXTMUX_SPEAKER": "Sam" }
+    }
+  }
+}
