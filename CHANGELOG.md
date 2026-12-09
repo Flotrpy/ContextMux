@@ -11,8 +11,8 @@
 - Retrieved lines show their date, which helps "when did..." questions.
 - New embedders behind the `fast` extra: `m2v` (model2vec `minishlab/potion-base-8M`, static,
   CPU only) and `hybrid` (hashing + model2vec). Changing embedder re-embeds stored memory.
-- Default budget split retuned on dev data: thread map limited to 5 other threads,
-  `recent_share` and `new_threshold` changed (see PLAN.md, v0.2).
+- Defaults retuned on dev data: thread map limited to 5 other threads, `recent_share`
+  0.35, `new_threshold` 0.26 (runs in bench/results/TUNING.md).
 - `Keeper.ingest()` stores a message without building a context (faster bulk import).
 - LoCoMo evidence-recall benchmark (`bench/locomo`), data downloaded at run time.
 - Settings: `CONTEXTMUX_CROSS_THREAD`, `CONTEXTMUX_CROSS_K`, `CONTEXTMUX_RECENT_SHARE`,

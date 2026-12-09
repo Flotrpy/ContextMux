@@ -54,9 +54,54 @@ Choices made while building 0.1, and why. When a choice was unclear, the simpler
   (`~/.contextmux/state/`) that the MCP server and CLI read.
 - Hooks never raise; errors go to `~/.contextmux/hook.log`.
 
+## v0.2: retrieval across threads and sessions
+
+LoCoMo showed the main weakness of v0.1: it kept to the active thread, so answers that lived
+in another thread or an earlier session were rarely in the context (0.105 evidence recall at
+4,000 tokens on held-out conversations, against 0.596 for plain vector search). Changes,
+each taken from published work and checked on dev data first:
+
+- **Contextual keys.** Each message is indexed as
+  `"{thread title} (owner {owner}) | {speaker}: {text}"`, following Anthropic's
+  [contextual retrieval](https://www.anthropic.com/news/contextual-retrieval), which prepends
+  chunk context before indexing. Here the context is the thread card, so no model is needed.
+- **Key expansion and dates.** [LongMemEval](https://arxiv.org/abs/2410.10813) (Wu et al.,
+  ICLR 2025) reports gains from expanding memory keys and from time-aware retrieval. Keys
+  carry the speaker and owner, and every retrieved line now shows its date.
+- **Cross-thread slice.** After the active thread and notes, the remaining budget is filled
+  with related messages from other threads and earlier sessions (keyword + vector search,
+  reciprocal rank fusion, owner filter), each labelled with its thread and owner so the
+  model can still tell projects apart.
+- **Optional static embedder.** [model2vec](https://github.com/MinishLab/model2vec)
+  `minishlab/potion-base-8M` (30 MB, CPU only, no PyTorch) as `m2v`, and `hybrid` which
+  concatenates it with the hashing vector. On dev data it helped plain vector search and
+  LoCoMo recall at small budgets but lowered routing F1, so the default stays `hash`.
+- **Budget split.** Thread map limited to 5 other threads, `recent_share` 0.35, new-thread
+  threshold 0.26, chosen from 28 dev runs ([bench/results/TUNING.md](bench/results/TUNING.md)).
+- **LoCoMo benchmark.** [LoCoMo](https://github.com/snap-research/locomo) (Maharana et al.,
+  ACL 2024). The repository has no license file, so the data is downloaded at run time into
+  `bench/data/` (gitignored) and never committed; only per-question scores are stored.
+  Dev: sample indexes 0-1. Held out: 2-9.
+
+Held-out results (hashing embedder, one run):
+
+| | v0.1 | v0.2 |
+|---|---:|---:|
+| TangleBench evidence recall, 1k tokens | 0.787 | 0.863 |
+| TangleBench owner questions, 1k tokens | 0.650 | 0.950 |
+| TangleBench contamination, 1k tokens (lower is better) | 0.266 | 0.314 |
+| TangleBench routing F1 | 0.870 | 0.885 |
+| LoCoMo evidence recall, 1k / 2k / 4k tokens | 0.085 / 0.100 / 0.105 | 0.371 / 0.600 / 0.651 |
+| Plain vector search on LoCoMo, same budgets | 0.429 / 0.509 / 0.596 | same |
+
+What did not improve: contamination rose because the cross-thread slice adds other topics
+on purpose; ContextMux still trails plain vector search on LoCoMo at 1,000 tokens. The
+per-message times in the LoCoMo reports are not comparable between versions: the v0.1 run
+also built a context for every message, because `ingest` did not exist yet.
+
 ## Open questions
 
-- Should the default embedder become a small ONNX model once start-up cost is measured?
+- Should `hybrid` become the default once routing uses only the hashing part of the vector?
 - Should twin projects with unnamed owners ask the user instead of guessing?
 - How should notes decay or merge over months of use?
 - Answer accuracy with real models on TangleBench (needs an LLM run; not done yet).

@@ -128,7 +128,7 @@ def run(
             "vector_rag": (cond_vector, {"vecs": vecs, "emb": emb}),
             "contextmux": (cond_keeper, {"keeper": keeper}),
         }
-        for name, (fn, kw) in conditions.items():
+        for cond, (fn, kw) in conditions.items():
             for budget in budgets:
                 for q in qs:
                     res = fn(conv, q, budget, **kw)
@@ -136,7 +136,7 @@ def run(
                     rows.append(
                         {
                             "sample": sample["sample_id"],
-                            "condition": name,
+                            "condition": cond,
                             "budget": budget,
                             "qid": q["qid"],
                             "type": q["type"],

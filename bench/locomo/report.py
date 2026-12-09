@@ -90,8 +90,8 @@ def render(summaries: dict[str, dict]) -> str:
         "- Evidence recall checks that the answer was available, not that a model used it.",
         "- Settings were tuned on sample indexes 0-1; results on indexes 2-9 are held out.",
         "- One run, no error bars. Each question is scored once per budget.",
-        "- Some LoCoMo evidence labels point to turns that only loosely support the answer; "
-        "scores are comparable between strategies, not absolute.",
+        "- Only the hashing embedder is reported here; see bench/results/TUNING.md for others "
+        "on the dev samples.",
         "",
     ]
     return "\n".join(lines)

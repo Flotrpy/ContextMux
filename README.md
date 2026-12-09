@@ -36,7 +36,7 @@ other threads and earlier sessions, instead of one long pile. Finished threads b
 | **Local-first** | One SQLite file on your machine. No API keys, no paid services, no account |
 | **Survives compaction** | Pinned items, the thread map and decisions are re-injected after `/compact` |
 | **Keeps owners apart** | "My app" and "Zayd's app" live in separate threads, and searches respect owners |
-| **Fast** | About 0.2 s per Claude Code hook; no model download needed (an optional 30 MB embedder improves recall) |
+| **Fast** | About 0.2 s per Claude Code hook; no model download needed (an optional 30 MB embedder is available) |
 | **Measured** | Two benchmarks in the repo, including the public LoCoMo dataset; every number below is reproducible |
 
 ### Example
@@ -52,7 +52,7 @@ What Claude Code receives with the third prompt (real output of the hook):
 ```
 [ContextMux] This prompt was filed under T3 ('Plan a trip to Montreal in March.'), a new thread.
 
-Thread map (topic change signalled, weak match):
+Thread map (no thread is similar enough):
 ACTIVE  T3 'Plan a trip to Montreal in March.' | owner user | open
 other   T2 "My friend Zayd is building a todo app too; Zayd's app uses…" | owner Zayd | open
 other   T1 'Help me plan my todo app.' | owner user | open | latest decision: Let's use SQLite.
@@ -63,6 +63,9 @@ T3: Plan a trip to Montreal in March.
   status: open
   goal: Plan a trip to Montreal in March.
   mentions: Montreal
+
+Related messages from other threads (check the owner):
+[M-0001, T1, owner user] Help me plan my todo app. Let's use SQLite.
 ```
 
 ## The problem
@@ -244,35 +247,59 @@ export CONTEXTMUX_EMBEDDER=hybrid      # or m2v, or st:<sentence-transformers mo
 
 Switching embedders re-embeds the stored memory once, automatically.
 
-## Results
+## Benchmarks
 
-From [TangleBench](bench/), a generator of tangled chats included in this repo: 10
-conversations (seeds 0-9), each weaving 3 to 8 topics over 240 messages (about 4,560
-tokens), with two similar projects owned by different people, a topic that returns after a
-three-hour gap, and an important first message. No model is called; each strategy builds
-the context it would send, and the score checks whether the message that answers each
-question reached that context. Full table, per-seed rows and limits:
-[bench/results/RESULTS.md](bench/results/RESULTS.md).
+No language model is called in either benchmark. Each strategy builds the context it would
+send, and the score checks whether the message that answers the question reached it.
+Settings were tuned on separate dev data ([TUNING.md](bench/results/TUNING.md)); the tables
+below are held out. One run each, no error bars.
 
-| Strategy (1,000-token budget) | Answer in context | First message in context | Off-topic share of context | Tokens sent |
-|---|---:|---:|---:|---:|
-| Full history, cut at budget | 0.225 | 0.000 | 0.793 | 991 |
-| Plain vector search | 0.875 | 0.200 | 0.548 | 998 |
-| ContextMux threads | 0.787 | 1.000 | 0.266 | 726 |
+### TangleBench (synthetic, in this repo)
 
-What this shows, plainly: cutting the history loses most answers. Plain vector search finds
-the answering message more often than ContextMux (0.875 vs 0.787), but half of what it sends
-is about other topics; ContextMux sends about a quarter off-topic and keeps the first
-message every time. ContextMux routing reaches F1 0.870 (purity 0.834, completeness 0.919).
-Its weak spot is the twin projects: owner questions found their answer 0.650 of the time.
-Notes added nothing inside one conversation here; they matter across sessions, which this
-table does not measure.
+[TangleBench](bench/) generates tangled chats: 10 conversations (seeds 0-9), 3 to 8 topics
+woven over 240 messages (about 4,560 tokens), two similar projects owned by different
+people, a topic that returns after a three-hour gap, and an important first message.
+Full table: [bench/results/RESULTS.md](bench/results/RESULTS.md).
 
-Reproduce (about 15 seconds on a laptop CPU):
+| Strategy (1,000-token budget) | Answer in context | First message in context | Owner questions | Off-topic share | Tokens sent |
+|---|---:|---:|---:|---:|---:|
+| Full history, cut at budget | 0.225 | 0.000 | 0.350 | 0.793 | 991 |
+| Plain vector search | 0.875 | 0.200 | 1.000 | 0.548 | 998 |
+| ContextMux v0.1 | 0.787 | 1.000 | 0.650 | 0.266 | 726 |
+| **ContextMux v0.2** | **0.863** | **1.000** | **0.950** | 0.314 | 757 |
+
+Routing F1 went from 0.870 to 0.885. Plain vector search still finds the answer slightly
+more often (0.875 vs 0.863), but about half of what it sends is about other topics. v0.2
+sends more off-topic text than v0.1 (0.314 vs 0.266) because it now adds labelled messages
+from other threads.
+
+### LoCoMo (public, real-style long chats)
+
+[LoCoMo](https://github.com/snap-research/locomo) (Maharana et al., ACL 2024) has 10 very
+long multi-session conversations with labelled answer turns. Held-out conversations 2-9,
+1,301 questions (categories 1-4). Full table, per question type:
+[bench/results/locomo/RESULTS.md](bench/results/locomo/RESULTS.md).
+
+| Strategy | 1,000 tokens | 2,000 tokens | 4,000 tokens |
+|---|---:|---:|---:|
+| Full history, cut at budget | 0.029 | 0.067 | 0.135 |
+| Plain vector search | 0.429 | 0.509 | 0.596 |
+| ContextMux v0.1 | 0.085 | 0.100 | 0.105 |
+| **ContextMux v0.2** | 0.371 | **0.600** | **0.651** |
+
+v0.1 kept to the active thread and missed most answers in other threads and sessions. v0.2
+finds them through contextual keys and the cross-thread slice. It beats plain vector search
+at 2,000 and 4,000 tokens, while sending fewer tokens at 4,000 (2,654 vs 3,998 on
+average), and trails it at 1,000 tokens (0.371 vs 0.429).
+
+Reproduce (TangleBench took 11 seconds in the 4-core Linux container used here; LoCoMo
+downloads the data on first run and takes longer):
 
 ```bash
 uv run python -m bench.tanglebench.run --seeds 0 1 2 3 4 5 6 7 8 9
 uv run python -m bench.tanglebench.report
+uv run python -m bench.locomo.run --samples 2 3 4 5 6 7 8 9 --name v0.2-hash-heldout-samples-2-9
+uv run python -m bench.locomo.report
 ```
 
 ## Configuration
@@ -313,11 +340,13 @@ point the helper or upstream model at a hosted endpoint.
 - Routing uses heuristics plus embeddings, not understanding. It can merge two similar
   topics or split one; fix a card with `update_thread` or `/contextmux:thread`.
 - The default hashing embedder matches words, not meaning. Paraphrases with no shared words
-  route poorly unless you switch to a neural embedder.
+  are found less often; `hybrid` and `m2v` help retrieval but made routing slightly worse
+  on dev data, so they are opt-in.
 - Owner detection reads patterns like "Zayd's app" and "my friend Zayd"; other phrasings
   fall back to the speaker.
-- The benchmark is synthetic and template-written, single run per seed, no error bars, and
-  checks whether evidence reached the context, not whether a model answered correctly.
+- Both benchmarks check whether the answer reached the context, not whether a model
+  answered correctly. TangleBench is synthetic and template-written. Single runs, no error
+  bars, hashing embedder only on held-out data.
 - Tested with Python 3.13, Claude Code 2.1.340 and MCP Python SDK 2.3.0 on Linux. CI covers
   Python 3.11 to 3.13 on Linux, macOS and Windows.
 
