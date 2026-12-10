@@ -20,6 +20,6 @@ def isolated_home(tmp_path, monkeypatch):
 
 @pytest.fixture
 def keeper():
-    k = Keeper(":memory:", speaker="Affan", settings=Settings())
+    k = Keeper(":memory:", speaker="Sam", settings=Settings())
     yield k
     k.close()

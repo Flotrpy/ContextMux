@@ -128,6 +128,13 @@ class Model2VecEmbedder:
         return [normalize([float(x) for x in v]) for v in vecs]
 
 
+# Query instructions published on the model cards; passages are embedded without them.
+QUERY_PREFIXES = {
+    "BAAI/bge-": "Represent this sentence for searching relevant passages: ",
+    "snowflake-arctic-embed": "Represent this sentence for searching relevant passages: ",
+}
+
+
 class FastEmbedEmbedder:
     """Transformer embeddings run with ONNX Runtime via fastembed (install the `neural`
     extra): no PyTorch, CPU only, model downloaded once. `BAAI/bge-small-en-v1.5` is
@@ -138,10 +145,20 @@ class FastEmbedEmbedder:
 
         self._model = TextEmbedding(model_name=model)
         self.name = f"fe:{model}"
+        self.query_prefix = next((p for key, p in QUERY_PREFIXES.items() if key in model), "")
         self.dim = len(next(iter(self._model.embed(["x"]))))
 
     def embed(self, texts: list[str]) -> list[Vector]:
         return [normalize([float(x) for x in v]) for v in self._model.embed(texts)]
+
+    def embed_query(self, text: str) -> Vector:
+        """Embed a search query with the model's published query instruction, if any."""
+        return self.embed([self.query_prefix + text])[0]
+
+
+def embed_query(emb: Embedder, text: str) -> Vector:
+    fn = getattr(emb, "embed_query", None)
+    return fn(text) if fn is not None else emb.embed([text])[0]
 
 
 def _local_snapshot(repo: str) -> str | None:
@@ -177,9 +194,21 @@ class HybridEmbedder:
         ]
 
 
+_CACHE: dict[str, Embedder] = {}
+
+
 def make_embedder(spec: str) -> Embedder:
-    """`hash` (default), `hash:1024`, `m2v[:<model>]`, `hybrid[:<model>]` (hash + model2vec)
-    or `st:<sentence-transformers model>`."""
+    """`hash` (default), `hash:1024`, `m2v[:<model>]`, `hybrid[:<model>]` (hash + model2vec),
+    `fe[:<model>]` (fastembed / ONNX) or `st:<sentence-transformers model>`. Model-backed
+    embedders are loaded once per process and reused."""
+    if spec.startswith("hash"):
+        return _make(spec)
+    if spec not in _CACHE:
+        _CACHE[spec] = _make(spec)
+    return _CACHE[spec]
+
+
+def _make(spec: str) -> Embedder:
     if spec == "fe" or spec.startswith("fe:"):
         return FastEmbedEmbedder(spec[3:] or "BAAI/bge-small-en-v1.5")
     if spec.startswith("st:"):

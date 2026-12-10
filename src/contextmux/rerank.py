@@ -32,3 +32,13 @@ class Reranker:
         for i, _ in docs:
             out[i] = self._cache[(query, i)]
         return out
+
+
+_RERANKERS: dict[str, Reranker] = {}
+
+
+def get_reranker(model: str) -> Reranker:
+    """One reranker per model and process."""
+    if model not in _RERANKERS:
+        _RERANKERS[model] = Reranker(model)
+    return _RERANKERS[model]

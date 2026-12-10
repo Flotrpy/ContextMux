@@ -112,11 +112,27 @@ def cmd_status(args: argparse.Namespace) -> None:
 
 
 def cmd_hook(args: argparse.Namespace) -> None:
+    raw = sys.stdin.read()
+    from . import worker
+
+    if worker.wanted(Settings.from_env()):
+        out = worker.call(args.event, raw)
+        if out is not None:
+            if out:
+                sys.stdout.write(out)
+            return
+        worker.spawn()
     from .claude.hooks import run
 
-    out = run(args.event, sys.stdin.read())
+    out = run(args.event, raw)
     if out:
         sys.stdout.write(out)
+
+
+def cmd_worker(args: argparse.Namespace) -> None:
+    from .worker import serve
+
+    serve(args.idle_minutes)
 
 
 def cmd_mcp(args: argparse.Namespace) -> None:
@@ -246,6 +262,10 @@ def build_parser() -> argparse.ArgumentParser:
         "event", choices=["session-start", "user-prompt", "stop", "pre-compact", "session-end"]
     )
     sp.set_defaults(func=cmd_hook)
+
+    sp = sub.add_parser("worker", help="keep models loaded for fast Claude Code hooks")
+    sp.add_argument("--idle-minutes", type=float, default=None)
+    sp.set_defaults(func=cmd_worker)
 
     sp = sub.add_parser("claude", help="install ContextMux into Claude Code without the plugin")
     sp.add_argument("action", choices=["install", "uninstall", "status"])

@@ -15,18 +15,18 @@ def test_close_thread_writes_notes_with_owner(keeper):
 def test_recall_filters_by_owner(tmp_path):
     db = tmp_path / "m.db"
     s = Settings()
-    with Keeper(db, conversation="s1", speaker="Affan", settings=s) as k:
+    with Keeper(db, conversation="s1", speaker="Sam", settings=s) as k:
         k.add_user_message("I'm building a todo app. Let's use SQLite for my todo app.")
         k.add_user_message(
             "My friend Zayd is building a todo app. We decided Zayd's todo app will use Postgres."
         )
         k.archive_conversation()
-    with Keeper(db, conversation="s2", speaker="Affan", settings=s) as k:
+    with Keeper(db, conversation="s2", speaker="Sam", settings=s) as k:
         zayd = k.recall("Zayd's todo app database")
         assert zayd and all(n.owner == "Zayd" for n, _ in zayd)
         assert any("Postgres" in n.text for n, _ in zayd)
-        mine = k.recall("todo app database", owner="Affan")
-        assert mine and all(n.owner == "Affan" for n, _ in mine)
+        mine = k.recall("todo app database", owner="Sam")
+        assert mine and all(n.owner == "Sam" for n, _ in mine)
         # Notes from an earlier session reach the context of a new one.
         ctx = k.add_user_message("What database did we pick for my todo app?")
         assert any("SQLite" in n.text for n in ctx.notes)

@@ -19,9 +19,9 @@ def test_explicit_owner_patterns():
 
 
 def test_message_owner_prefers_named_person():
-    assert message_owner("my friend Zayd's app", "Affan") == "Zayd"
-    assert message_owner("my app needs auth", "Affan") == "Affan"
-    assert message_owner("the app needs auth", "Affan") is None
+    assert message_owner("my friend Zayd's app", "Sam") == "Zayd"
+    assert message_owner("my app needs auth", "Sam") == "Sam"
+    assert message_owner("the app needs auth", "Sam") is None
 
 
 def test_low_content_follow_ups():

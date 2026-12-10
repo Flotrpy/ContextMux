@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from contextmux import Keeper, Settings
-from contextmux.embed import Embedder, cosine, make_embedder
+from contextmux.embed import Embedder, cosine, embed_query, make_embedder
 from contextmux.text import estimate_tokens
 
 from .generate import SPEAKER, generate
@@ -59,7 +59,7 @@ def cond_vector(
     conv: list[dict], q: dict, budget: int, *, vecs: dict, emb: Embedder, **_: object
 ) -> dict:
     """Plain vector RAG over every past message, same embedder as ContextMux."""
-    qv = emb.embed([q["text"]])[0]
+    qv = embed_query(emb, q["text"])
     ranked = sorted(conv, key=lambda m: -cosine(qv, vecs[m["mid"]]))
     left = budget - estimate_tokens(q["text"]) - OVERHEAD
     kept = _fit(ranked, left)

@@ -12,7 +12,7 @@ from .archive import archive_thread
 from .cards import apply_patch, heuristic_patch, llm_patch, new_card_fields
 from .config import Settings
 from .context import ContextPackage, pack
-from .embed import Embedder, Vector, cosine, make_embedder
+from .embed import Embedder, Vector, cosine, embed_query, make_embedder
 from .llm import LLM, OpenAICompatLLM
 from .models import CardPatch, Message, Note, RouteResult, ThreadCard
 from .retrieve import Retriever, rrf
@@ -25,7 +25,7 @@ class Keeper:
     """Sorts a conversation into topic threads and keeps lasting notes.
 
     >>> keeper = Keeper(":memory:")
-    >>> ctx = keeper.add_user_message("Help me plan my SQLite todo app", speaker="Affan")
+    >>> ctx = keeper.add_user_message("Help me plan my SQLite todo app", speaker="Sam")
     >>> messages = ctx.to_openai_messages()       # send these to any chat model
     >>> _ = keeper.add_assistant_message("Sure. Start with the schema.")
     """
@@ -55,9 +55,9 @@ class Keeper:
         self.rembedder: Embedder = retrieval_embedder or self.embedder
         self.reranker = reranker
         if self.reranker is None and self.s.reranker:
-            from .rerank import Reranker
+            from .rerank import get_reranker
 
-            self.reranker = Reranker(self.s.reranker)
+            self.reranker = get_reranker(self.s.reranker)
         if helper is None and self.s.helper_base_url:
             helper = OpenAICompatLLM(
                 self.s.helper_base_url, self.s.helper_model, timeout=self.s.helper_timeout
@@ -319,7 +319,7 @@ class Keeper:
         pins = self.store.pins(self.space, self.conversation)
         thread_msgs = self.store.thread_messages(card.id) if card.id else []
         named = explicit_owner(text)
-        rvec = vec if self.rembedder is self.embedder else self.rembedder.embed([text])[0]
+        rvec = vec if self.rembedder is self.embedder else embed_query(self.rembedder, text)
         mixed: list[tuple[Message, str | None]] | None = None
         if self.s.unified:
             mixed = self._search_unified(text, rvec, card.id, thread_msgs, named)

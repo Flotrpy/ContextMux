@@ -20,6 +20,8 @@ class Settings(BaseModel):
     rerank_k: int = 40  # candidates the reranker reorders
     rerank_mode: str = "fuse"  # "fuse" (RRF with first stage) or "replace"
     speaker: str = "user"
+    worker: str = "auto"  # warm hook worker: auto (only with neural models), on, off
+    worker_idle_minutes: float = 30.0
 
     # Router
     join_threshold: float = 0.30

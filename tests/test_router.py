@@ -18,7 +18,7 @@ def test_similar_projects_with_different_owners_stay_apart(keeper):
     zayd = _route(keeper, "My friend Zayd is building a todo app too, with Postgres.")
     assert zayd.created and zayd.thread_id != mine.thread_id
     assert keeper.thread(zayd.thread_id).owner == "Zayd"
-    assert keeper.thread(mine.thread_id).owner == "Affan"
+    assert keeper.thread(mine.thread_id).owner == "Sam"
     assert _route(keeper, "What auth should Zayd's todo app use?").thread_id == zayd.thread_id
     assert _route(keeper, "For my todo app, let's use Alembic.").thread_id == mine.thread_id
 
