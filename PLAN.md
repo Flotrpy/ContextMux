@@ -99,6 +99,28 @@ on purpose; ContextMux still trails plain vector search on LoCoMo at 1,000 token
 per-message times in the LoCoMo reports are not comparable between versions: the v0.1 run
 also built a context for every message, because `ingest` did not exist yet.
 
+## v0.3: one ranked search and a local neural model
+
+Dev analysis showed two limits in v0.2: fixed slices (recent, thread, cross-thread) wasted
+budget on the wrong slice, and the hashing embedder ranked indirect answers too low. Changes
+(all tuned on dev data, [bench/results/TUNING.md](bench/results/TUNING.md)):
+
+- One ranked list over the project instead of slices; no extra weight for the active
+  thread (extra weight hurt both benchmarks on dev).
+- Decision-aware ranking for "what did we decide" questions; named-speaker boost;
+  neighbor expansion (the turns around a hit share its score), the largest single gain on
+  LoCoMo dev (4k: 0.817 to 0.883 with bge-small).
+- Search embedder separate from the routing embedder. `bge-base-en-v1.5` through fastembed
+  (ONNX Runtime, Apache-2.0 model, no PyTorch) is the default when the `neural` extra is
+  installed. A cross-encoder reranker only helped at 1,000 tokens, so it is opt-in.
+- A background worker keeps models loaded for Claude Code hooks (about 0.5 s per hook in
+  testing, against 1.9 s to load bge-base in each hook process).
+
+Held-out results (one run): TangleBench evidence recall 1.000 at 1,000 tokens (v0.2: 0.863);
+LoCoMo 0.679 / 0.756 / 0.839 / 0.901 at 1k / 2k / 4k / 8k tokens with the neural model,
+against 0.496 / 0.603 / 0.743 / 0.879 for plain vector search with the same model. The
+0.95 target was reached on LoCoMo dev at 8k (0.952) but not on held-out data.
+
 ## Open questions
 
 - Should `hybrid` become the default once routing uses only the hashing part of the vector?

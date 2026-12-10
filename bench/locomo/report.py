@@ -92,7 +92,8 @@ def render(summaries: dict[str, dict]) -> str:
         "- Evidence recall checks that the answer was available, not that a model used it.",
         "- Settings were tuned on sample indexes 0-1; results on indexes 2-9 are held out.",
         "- One run, no error bars. Each question is scored once per budget.",
-        "- The 8,000-token budget is 30-50% of a LoCoMo conversation; smaller budgets are the "
+        "- The 8,000-token budget is 29-41% of a held-out LoCoMo conversation; smaller "
+        "budgets are the "
         "harder test.",
         "",
     ]

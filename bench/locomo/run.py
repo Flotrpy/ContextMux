@@ -1,7 +1,7 @@
 """Evidence recall on LoCoMo, a public benchmark of very long multi-session chats.
 
 LoCoMo (Maharana et al., ACL 2024, https://github.com/snap-research/locomo) has 10
-conversations of 19 to 35 sessions (about 11k to 22k tokens each) with question-answer pairs
+conversations of 19 to 35 sessions (about 14k to 27k tokens each) with question-answer pairs
 whose answering turns are labelled ("evidence": ["D1:3"]). The data has no license file, so
 it is downloaded at run time into bench/data/ and never committed.
 

@@ -262,53 +262,63 @@ Switching embedders re-embeds the stored memory once, automatically.
 No language model is called in either benchmark. Each strategy builds the context it would
 send, and the score checks whether the message that answers the question reached it.
 Settings were tuned on separate dev data ([TUNING.md](bench/results/TUNING.md)); the tables
-below are held out. One run each, no error bars.
+below are held out. One run each, no error bars. "Neural" means the default search model
+with the `neural` extra (bge-base-en-v1.5); "hash" means no extra. The plain vector
+baseline always uses the same embedder as ContextMux's search.
 
 ### TangleBench (synthetic, in this repo)
 
 [TangleBench](bench/) generates tangled chats: 10 conversations (seeds 0-9), 3 to 8 topics
 woven over 240 messages (about 4,560 tokens), two similar projects owned by different
 people, a topic that returns after a three-hour gap, and an important first message.
-Full table: [bench/results/RESULTS.md](bench/results/RESULTS.md).
+Full tables: [neural](bench/results/RESULTS.md), [hash](bench/results/hash-only/RESULTS.md).
 
 | Strategy (1,000-token budget) | Answer in context | First message in context | Owner questions | Off-topic share | Tokens sent |
 |---|---:|---:|---:|---:|---:|
 | Full history, cut at budget | 0.225 | 0.000 | 0.350 | 0.793 | 991 |
-| Plain vector search | 0.875 | 0.200 | 1.000 | 0.548 | 998 |
+| Plain vector search (neural) | 0.875 | 0.000 | 1.000 | 0.548 | 997 |
 | ContextMux v0.1 | 0.787 | 1.000 | 0.650 | 0.266 | 726 |
-| **ContextMux v0.2** | **0.863** | **1.000** | **0.950** | 0.314 | 757 |
+| ContextMux v0.2 | 0.863 | 1.000 | 0.950 | 0.314 | 757 |
+| **ContextMux v0.3, hash** | **1.000** | **1.000** | **1.000** | 0.258 | 818 |
+| **ContextMux v0.3, neural** | **1.000** | **1.000** | **1.000** | 0.260 | 906 |
 
-Routing F1 went from 0.870 to 0.885. Plain vector search still finds the answer slightly
-more often (0.875 vs 0.863), but about half of what it sends is about other topics. v0.2
-sends more off-topic text than v0.1 (0.314 vs 0.266) because it now adds labelled messages
-from other threads.
+v0.3 also reaches 1.000 at 2,000 tokens. Routing F1 is 0.885. TangleBench is template-written,
+so a perfect score here mostly shows that the synthetic cases are solved; LoCoMo below is
+the harder test.
 
 ### LoCoMo (public, real-style long chats)
 
 [LoCoMo](https://github.com/snap-research/locomo) (Maharana et al., ACL 2024) has 10 very
-long multi-session conversations with labelled answer turns. Held-out conversations 2-9,
-1,301 questions (categories 1-4). Full table, per question type:
-[bench/results/locomo/RESULTS.md](bench/results/locomo/RESULTS.md).
+long multi-session conversations (about 14,000 to 27,000 tokens each) with labelled answer
+turns. Held-out conversations 2-9, 1,301 questions (categories 1-4). Full table, per
+question type: [bench/results/locomo/RESULTS.md](bench/results/locomo/RESULTS.md).
 
-| Strategy | 1,000 tokens | 2,000 tokens | 4,000 tokens |
-|---|---:|---:|---:|
-| Full history, cut at budget | 0.029 | 0.067 | 0.135 |
-| Plain vector search | 0.429 | 0.509 | 0.596 |
-| ContextMux v0.1 | 0.085 | 0.100 | 0.105 |
-| **ContextMux v0.2** | 0.371 | **0.600** | **0.651** |
+| Strategy | 1,000 tokens | 2,000 tokens | 4,000 tokens | 8,000 tokens |
+|---|---:|---:|---:|---:|
+| Full history, cut at budget | 0.029 | 0.067 | 0.135 | 0.286 |
+| Plain vector search, hash | 0.429 | 0.509 | 0.596 | 0.695 |
+| Plain vector search, neural | 0.496 | 0.603 | 0.743 | 0.879 |
+| ContextMux v0.1 (hash) | 0.085 | 0.100 | 0.105 | - |
+| ContextMux v0.2 (hash) | 0.371 | 0.600 | 0.651 | - |
+| ContextMux v0.3, hash | 0.582 | 0.683 | 0.759 | 0.818 |
+| **ContextMux v0.3, neural** | **0.679** | **0.756** | **0.839** | **0.901** |
 
-v0.1 kept to the active thread and missed most answers in other threads and sessions. v0.2
-finds them through contextual keys and the cross-thread slice. It beats plain vector search
-at 2,000 and 4,000 tokens, while sending fewer tokens at 4,000 (2,654 vs 3,998 on
-average), and trails it at 1,000 tokens (0.371 vs 0.429).
+With the same search model, v0.3 finds more answers than plain vector search at every
+budget (0.839 vs 0.743 at 4,000 tokens). It does not reach 0.95 on held-out data: on the
+dev conversations it reached 0.952 at 8,000 tokens, on held-out 0.901. Most remaining
+misses are list questions ("What activities has Melanie done with her family?") whose
+answers are spread over many turns that do not all fit the budget. 8,000 tokens is 29-41%
+of a held-out conversation, so the smaller budgets are the harder test.
 
-Reproduce (TangleBench took 11 seconds in the 4-core Linux container used here; LoCoMo
-downloads the data on first run and takes longer):
+Reproduce (TangleBench took 11 seconds with hash in the 4-core Linux container used here;
+LoCoMo downloads the data on first run and takes several minutes with the neural model):
 
 ```bash
+uv sync --extra neural
 uv run python -m bench.tanglebench.run --seeds 0 1 2 3 4 5 6 7 8 9
 uv run python -m bench.tanglebench.report
-uv run python -m bench.locomo.run --samples 2 3 4 5 6 7 8 9 --name v0.2-hash-heldout-samples-2-9
+uv run python -m bench.locomo.run --samples 2 3 4 5 6 7 8 9 --budgets 1000 2000 4000 8000 --name v0.3-bge-base-heldout-samples-2-9
+CONTEXTMUX_RETRIEVAL_EMBEDDER= uv run python -m bench.locomo.run --samples 2 3 4 5 6 7 8 9 --budgets 1000 2000 4000 8000 --name v0.3-hash-heldout-samples-2-9
 uv run python -m bench.locomo.report
 ```
 
@@ -354,14 +364,14 @@ point the helper or upstream model at a hosted endpoint.
 
 - Routing uses heuristics plus embeddings, not understanding. It can merge two similar
   topics or split one; fix a card with `update_thread` or `/contextmux:thread`.
-- The default hashing embedder matches words, not meaning. Paraphrases with no shared words
-  are found less often; `hybrid` and `m2v` help retrieval but made routing slightly worse
-  on dev data, so they are opt-in.
+- Routing uses the hashing embedder, which matches words, not meaning. Search uses the
+  neural model only with the `neural` extra; without it, LoCoMo scores are lower (table
+  above).
 - Owner detection reads patterns like "Zayd's app" and "my friend Zayd"; other phrasings
   fall back to the speaker.
 - Both benchmarks check whether the answer reached the context, not whether a model
   answered correctly. TangleBench is synthetic and template-written. Single runs, no error
-  bars, hashing embedder only on held-out data.
+  bars.
 - Tested with Python 3.13, Claude Code 2.1.340 and MCP Python SDK 2.3.0 on Linux. CI covers
   Python 3.11 to 3.13 on Linux, macOS and Windows.
 
