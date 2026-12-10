@@ -29,7 +29,7 @@ def archive_thread(store: Store, embedder: Embedder, card: ThreadCard) -> list[i
         summary += f" Goal: {_s(card.goal)}."
     if card.decisions:
         summary += " Decided: " + "; ".join(_s(d) for d in card.decisions[-4:]) + "."
-    items.append(("summary", summary, [msgs[0].mid]))
+    items.append(("summary", summary, []))  # a summary does not carry any whole message
 
     # Each decision becomes its own note, with the message ids it came from.
     for d in card.decisions:

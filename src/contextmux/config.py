@@ -40,8 +40,13 @@ class Settings(BaseModel):
     # Retrieval (contextual keys: Anthropic "contextual retrieval"; LongMemEval key expansion)
     contextual_keys: bool = True
     cross_thread: bool = True
-    cross_k: int = 40
-    recent_share: float = 0.35
+    cross_k: int = 100
+    recent_share: float = 0.2
+    unified: bool = True  # rank thread and cross-thread hits in one list
+    thread_weight: float = 0.0  # extra weight of active-thread rankings in that list
+    pool_k: int = 200  # candidates per ranking in the unified search
+    thread_k: int = 12  # older messages of the active thread found by search
+    older_share: float = 1.0  # most of the remaining budget one older message may take
     cross_min_score: float = 0.15
     cross_scan: int = 3000  # newest messages scanned by vector; keywords search all
 

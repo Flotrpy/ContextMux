@@ -437,7 +437,13 @@ def extract_entities(text: str, limit: int = 12) -> list[str]:
 _DECISION = re.compile(
     r"\b(?:decided|decide to|we'?ll use|we will use|let'?s use|let'?s go with|going with|"
     r"go with|settled on|chose|choose|picked|switch(?:ed)? to|instead of|the plan is|"
-    r"we agreed|agreed to|final answer is|stick with|use \w+ for)\b",
+    r"we agreed|agreed to|final answer is|stick with|use \w+ for|"
+    r"let'?s (?:make|do|pick|keep|build|book|take|cap|set|finish)|we'?ll (?:go|make|do|keep))\b",
+    re.IGNORECASE,
+)
+_ASKS_DECISION = re.compile(
+    r"\b(?:decide|decided|decision|decisions|agree|agreed|settle|settled|choose|chose|chosen|"
+    r"pick|picked|went with|go with|going with|plan(?:ned)? (?:was|is)|what (?:did|do) we use)\b",
     re.IGNORECASE,
 )
 _DONE = re.compile(
@@ -454,6 +460,16 @@ _GOAL = re.compile(
 
 def decision_sentences(text: str) -> list[str]:
     return [first_sentence(s, 160) for s in sentences(text) if _DECISION.search(s)]
+
+
+def is_decision(text: str) -> bool:
+    """True if the text states a decision ("let's use X", "we settled on Y")."""
+    return bool(_DECISION.search(text))
+
+
+def asks_decision(text: str) -> bool:
+    """True if the text asks about a decision ("what did we decide about ...")."""
+    return bool(_ASKS_DECISION.search(text))
 
 
 def question_sentences(text: str) -> list[str]:

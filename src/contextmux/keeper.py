@@ -17,7 +17,7 @@ from .models import CardPatch, Message, Note, RouteResult, ThreadCard
 from .retrieve import Retriever, rrf
 from .router import Router
 from .store import Store
-from .text import explicit_owner, first_sentence
+from .text import asks_decision, content_tokens, explicit_owner, first_sentence, is_decision
 
 
 class Keeper:
@@ -302,9 +302,18 @@ class Keeper:
         others = [c for c in self.store.threads(conversation=self.conversation) if c.id != card.id]
         pins = self.store.pins(self.space, self.conversation)
         thread_msgs = self.store.thread_messages(card.id) if card.id else []
-        older = self._search_thread(text, vec, card.id) if card.id else []
         named = explicit_owner(text)
-        cross = self._search_cross(text, vec, card.id, named) if self.s.cross_thread else []
+        mixed: list[tuple[Message, str | None]] | None = None
+        if self.s.unified:
+            mixed = self._search_unified(text, vec, card.id, thread_msgs, named)
+            older, cross = [], []
+        else:
+            older = (
+                self._search_thread(text, vec, card.id, thread_msgs, k=self.s.thread_k)
+                if card.id
+                else []
+            )
+            cross = self._search_cross(text, vec, card.id, named) if self.s.cross_thread else []
         owner = named or card.owner
         notes = [
             n
@@ -324,19 +333,87 @@ class Keeper:
             cross=cross,
             cross_max=self.s.cross_k,
             recent_share=self.s.recent_share,
+            older_share=self.s.older_share,
+            mixed=mixed,
         )
         pkg.route_reason = reason
         pkg.extra["pinned_mids"] = [m for _, _, m in pins if m]
         return pkg
 
-    def _search_thread(self, text: str, vec: Vector, thread_id: int, k: int = 6) -> list[Message]:
+    def _search_thread(
+        self,
+        text: str,
+        vec: Vector,
+        thread_id: int,
+        msgs: list[Message] | None = None,
+        k: int = 6,
+    ) -> list[Message]:
         kw = self.store.search_keys(text, thread_id=thread_id, limit=20)
         vecs = self.store.key_vectors(thread_id=thread_id)
         vs = sorted(((cosine(vec, v), mid) for mid, v in vecs.items()), reverse=True)
-        fused = rrf([kw, [mid for s, mid in vs[:20] if s > 0.1]])
+        lists = [kw, [mid for s, mid in vs[:20] if s > 0.1]]
+        if msgs and asks_decision(text):
+            lists.append(_decision_ranking(text, msgs))
+        fused = rrf(lists)
         top = [i for i, _ in sorted(fused.items(), key=lambda x: -x[1])[:k]]
         by_id = self.store.messages_by_ids(top)
         return [by_id[i] for i in top if i in by_id]
+
+    def _search_unified(
+        self,
+        text: str,
+        vec: Vector,
+        thread_id: int,
+        thread_msgs: list[Message],
+        named: str | None,
+    ) -> list[tuple[Message, str | None]]:
+        """One ranked list over the whole space: keyword and vector rankings over contextual
+        keys, plus the same rankings inside the active thread (weighted by `thread_weight`),
+        plus decision messages when the query asks about a decision. Active-thread messages
+        get label None; others get a thread/owner label. A named owner filters other
+        threads."""
+        n = self.s.pool_k
+        lists: list[tuple[list[int], float]] = []
+        kw = self.store.search_keys(text, space=self.space, limit=n)
+        vecs = self.store.key_vectors(space=self.space, limit=self.s.cross_scan)
+        vs = sorted(((cosine(vec, v), mid) for mid, v in vecs.items()), reverse=True)
+        lists += [(kw, 1.0), ([mid for s, mid in vs[:n] if s > self.s.cross_min_score], 1.0)]
+        if thread_id and self.s.thread_weight > 0:
+            tset = {m.id for m in thread_msgs}
+            lists += [
+                ([i for i in kw if i in tset], self.s.thread_weight),
+                (
+                    [mid for s, mid in vs if mid in tset][: self.s.thread_k * 2],
+                    self.s.thread_weight,
+                ),
+            ]
+            if asks_decision(text):
+                lists.append((_decision_ranking(text, thread_msgs), self.s.thread_weight))
+        scores: dict[int, float] = {}
+        for ranking, w in lists:
+            for r, i in enumerate(ranking):
+                scores[i] = scores.get(i, 0.0) + w / (60 + r + 1)
+        ranked = [i for i, _ in sorted(scores.items(), key=lambda x: -x[1])][: n * 2]
+        msgs = self.store.messages_by_ids(ranked)
+        owners = {c.id: c.owner for c in self.store.threads(space=self.space)}
+        out: list[tuple[Message, str | None]] = []
+        for i in ranked:
+            m = msgs.get(i)
+            if m is None:
+                continue
+            if m.thread_id == thread_id and thread_id:
+                out.append((m, None))
+                continue
+            if m.thread_id is None:
+                continue
+            owner = owners.get(m.thread_id, "?")
+            if named and owner.lower() != named.lower():
+                continue
+            label = f"T{m.thread_id}, owner {owner}"
+            if m.conversation != self.conversation:
+                label += ", earlier session"
+            out.append((m, label))
+        return out
 
     def _search_cross(
         self, text: str, vec: Vector, thread_id: int, named: str | None
@@ -523,3 +600,10 @@ class Keeper:
         cards = self.threads(include_done=False)
         notes = len(self.store.notes(self.space))
         return f"{len(cards)} open threads, {notes} notes in space {first_sentence(self.space, 60)}"
+
+
+def _decision_ranking(query: str, msgs: list[Message]) -> list[int]:
+    """Messages that state a decision, best word overlap with the query first, then newest."""
+    q = set(content_tokens(query))
+    scored = [(len(q & set(content_tokens(m.text))), m.id) for m in msgs if is_decision(m.text)]
+    return [i for _, i in sorted(scored, key=lambda x: (-x[0], -x[1]))]

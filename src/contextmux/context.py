@@ -16,6 +16,10 @@ PREAMBLE = (
 )
 
 
+OLDER_HEADER = "EARLIER IN THIS THREAD (found by search):"
+CROSS_HEADER = "RELATED MESSAGES FROM OTHER THREADS (check the owner before using them):"
+
+
 @dataclass
 class ContextPackage:
     active: ThreadCard
@@ -46,20 +50,21 @@ class ContextPackage:
         parts.append("THREAD MAP:\n" + self.thread_map())
         parts.append("ACTIVE THREAD CARD:\n" + self.active.full())
         if self.older:
-            parts.append(
-                "EARLIER IN THIS THREAD (found by search):\n"
-                + "\n".join(_msg_line(m) for m in self.older)
-            )
+            parts.append(OLDER_HEADER + "\n" + "\n".join(_msg_line(m) for m in self.older))
         if self.notes:
             parts.append(
                 "LONG-TERM NOTES (from earlier threads):\n"
                 + "\n".join(_note_line(n) for n in self.notes)
             )
         if self.cross:
-            parts.append(
-                "RELATED MESSAGES FROM OTHER THREADS (check the owner before using them):\n"
-                + "\n".join(_msg_line(m, label) for m, label in self.cross)
-            )
+            lines = [CROSS_HEADER]
+            last = None
+            for m, label in self.cross:
+                if label != last:
+                    lines.append(f"{label}:")
+                    last = label
+                lines.append(_msg_line(m))
+            parts.append("\n".join(lines))
         return "\n\n".join(parts)
 
     def to_openai_messages(self, system_prompt: str | None = None) -> list[dict[str, str]]:
@@ -117,10 +122,13 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def _msg_line(m: Message, label: str = "") -> str:
+def _msg_line(m: Message) -> str:
     date = datetime.fromtimestamp(m.created).strftime("%Y-%m-%d")
-    tag = f"{m.mid}, {label}, {date}" if label else f"{m.mid}, {date}"
-    return f"[{tag}] {m.speaker}: {m.text}"
+    return f"[{m.mid} {date}] {m.speaker}: {m.text}"
+
+
+def _cost(text: str) -> int:
+    return estimate_tokens(text) + 1
 
 
 def _note_line(n: Note) -> str:
@@ -142,6 +150,8 @@ def pack(
     cross: list[tuple[Message, str]] | None = None,
     cross_max: int = 40,
     recent_share: float = 0.5,
+    older_share: float = 0.6,
+    mixed: list[tuple[Message, str | None]] | None = None,
 ) -> ContextPackage:
     """Fill the budget in priority order: pinned items, map and card, the newest messages of
     the active thread (`recent_share` of what is left when there is more to add), search hits
@@ -162,7 +172,7 @@ def pack(
     used = estimate_tokens(pkg.system_text()) + (estimate_tokens(current.text) if current else 0)
     left = max(0, budget - used)
 
-    more = bool(older_candidates or notes or cross)
+    more = bool(older_candidates or notes or cross or mixed)
     recent_budget = int(left * recent_share) if more else left
     recent: list[Message] = []
     cur_id = current.id if current else None
@@ -182,11 +192,33 @@ def pack(
         seen.add(cur_id)
 
     older: list[Message] = []
+    kept_cross: list[tuple[Message, str]] = []
+    labels_used: set[str] = set()
+    for m, mlabel in mixed or []:
+        if m.id in seen:
+            continue
+        t = _cost(_msg_line(m))
+        if mlabel is None:
+            t += 0 if older else _cost(OLDER_HEADER) + 1
+        else:
+            if len(kept_cross) >= cross_max:
+                continue
+            t += 0 if kept_cross else _cost(CROSS_HEADER) + 1
+            t += 0 if mlabel in labels_used else _cost(mlabel + ":")
+        if t > left:
+            continue
+        if mlabel is None:
+            older.append(m)
+        else:
+            kept_cross.append((m, mlabel))
+            labels_used.add(mlabel)
+        seen.add(m.id)
+        left -= t
     for m in older_candidates:
         if m.id in seen:
             continue
         t = estimate_tokens(m.text) + 12
-        if t > left * 0.6:
+        if t > left * older_share:
             continue
         older.append(m)
         seen.add(m.id)
@@ -201,25 +233,21 @@ def pack(
         kept_notes.append(n)
         left -= t
 
-    kept_cross: list[tuple[Message, str]] = []
-    header = 16
     for m, label in cross:
         if len(kept_cross) >= cross_max:
             break
         if m.id in seen:
             continue
-        t = (
-            estimate_tokens(m.text)
-            + estimate_tokens(label)
-            + 10
-            + (header if not kept_cross else 0)
-        )
+        t = _cost(_msg_line(m))
+        t += 0 if kept_cross else _cost(CROSS_HEADER) + 1
+        t += 0 if label in labels_used else _cost(label + ":")
         if t > left:
             continue
         kept_cross.append((m, label))
+        labels_used.add(label)
         seen.add(m.id)
         left -= t
-    kept_cross.sort(key=lambda x: x[0].id)
+    kept_cross.sort(key=lambda x: (x[0].thread_id or 0, x[0].id))
 
     pkg.recent, pkg.older, pkg.notes, pkg.cross = recent, older, kept_notes, kept_cross
     pkg.dropped = dropped - len(older)
