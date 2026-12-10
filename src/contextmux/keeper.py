@@ -333,6 +333,8 @@ class Keeper:
         mixed: list[tuple[Message, str | None]] | None = None
         if self.s.unified:
             mixed = self._search_unified(text, rvec, card.id, thread_msgs, named)
+            if not self.s.cross_thread:
+                mixed = [(m, lab) for m, lab in mixed if lab is None]
             older, cross = [], []
         else:
             older = (

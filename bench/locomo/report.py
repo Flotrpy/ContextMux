@@ -28,7 +28,9 @@ def render_one(tag: str, s: dict) -> list[str]:
     lines = [
         f"## {tag}",
         "",
-        f"Embedder `{s['embedder']}`, LoCoMo sample indexes {idx} "
+        f"Routing embedder `{s['embedder']}`, search embedder "
+        f"`{s.get('retrieval_embedder', s['embedder'])}` (also used by the vector baseline), "
+        f"LoCoMo sample indexes {idx} "
         f"({', '.join(s['samples'])}), {s['questions_per_condition_budget']} questions, "
         f"{s['ms_per_message']:.1f} ms per stored message, Python {s['python']}."
         + (f" Code: {s['code']}." if s.get("code") else ""),
@@ -90,8 +92,8 @@ def render(summaries: dict[str, dict]) -> str:
         "- Evidence recall checks that the answer was available, not that a model used it.",
         "- Settings were tuned on sample indexes 0-1; results on indexes 2-9 are held out.",
         "- One run, no error bars. Each question is scored once per budget.",
-        "- Only the hashing embedder is reported here; see bench/results/TUNING.md for others "
-        "on the dev samples.",
+        "- The 8,000-token budget is 30-50% of a LoCoMo conversation; smaller budgets are the "
+        "harder test.",
         "",
     ]
     return "\n".join(lines)

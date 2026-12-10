@@ -12,6 +12,8 @@
     9
   ],
   "embedder": "hash-512",
+  "retrieval_embedder": "fe:BAAI/bge-base-en-v1.5",
+  "reranker": null,
   "budgets": [
     1000,
     2000
@@ -19,7 +21,7 @@
   "min_messages": 240,
   "conversation_tokens_mean": 4557.7,
   "python": "3.13.18",
-  "platform": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+  "platform": "Linux-6.18.44-fc-v1478-x86_64-with-glibc2.39",
   "routing": {
     "purity": 0.8691666666666666,
     "completeness": 0.9075,
@@ -110,8 +112,8 @@
     }
   ],
   "ms_per_message": {
-    "contextmux_threads": 1.7282821662507786,
-    "contextmux_notes": 1.7660989158334435
+    "contextmux_threads": 1.429165470001029,
+    "contextmux_notes": 1.4045444395833329
   },
   "conditions": {
     "truncate": {
@@ -145,53 +147,53 @@
         "questions": 80,
         "evidence_recall": 0.875,
         "evidence_recall_by_type": {
-          "first_request": 0.2,
-          "decision": 0.96,
+          "first_request": 0.0,
+          "decision": 1.0,
           "owner": 1.0
         },
-        "contamination": 0.5476637054548988,
-        "tokens_mean": 997.7375,
+        "contamination": 0.5483760196217851,
+        "tokens_mean": 997.3875,
         "tokens_max": 1000
       },
       "2000": {
         "questions": 80,
-        "evidence_recall": 0.9125,
+        "evidence_recall": 0.875,
         "evidence_recall_by_type": {
-          "first_request": 0.3,
+          "first_request": 0.0,
           "decision": 1.0,
           "owner": 1.0
         },
-        "contamination": 0.7166513040203375,
-        "tokens_mean": 1997.8125,
+        "contamination": 0.7096424560831279,
+        "tokens_mean": 1997.0,
         "tokens_max": 2000
       }
     },
     "contextmux_threads": {
       "1000": {
         "questions": 80,
-        "evidence_recall": 0.8625,
+        "evidence_recall": 1.0,
         "evidence_recall_by_type": {
           "first_request": 1.0,
-          "decision": 0.8,
-          "owner": 0.95
+          "decision": 1.0,
+          "owner": 1.0
         },
-        "contamination": 0.3143257985733468,
-        "tokens_mean": 757.3375,
-        "tokens_max": 924,
+        "contamination": 0.259867135707882,
+        "tokens_mean": 906.1875,
+        "tokens_max": 953,
         "owner_on_card": 0.9142857142857143,
         "routed_to_right_thread": 0.8428571428571429
       },
       "2000": {
         "questions": 80,
-        "evidence_recall": 0.95,
+        "evidence_recall": 1.0,
         "evidence_recall_by_type": {
           "first_request": 1.0,
-          "decision": 0.92,
+          "decision": 1.0,
           "owner": 1.0
         },
-        "contamination": 0.3381979637562242,
-        "tokens_mean": 1131.6,
-        "tokens_max": 1772,
+        "contamination": 0.35738531164979703,
+        "tokens_mean": 1677.5,
+        "tokens_max": 1903,
         "owner_on_card": 0.9142857142857143,
         "routed_to_right_thread": 0.8428571428571429
       }
@@ -199,29 +201,29 @@
     "contextmux_notes": {
       "1000": {
         "questions": 80,
-        "evidence_recall": 0.875,
+        "evidence_recall": 1.0,
         "evidence_recall_by_type": {
           "first_request": 1.0,
-          "decision": 0.82,
-          "owner": 0.95
+          "decision": 1.0,
+          "owner": 1.0
         },
-        "contamination": 0.3106145316943781,
-        "tokens_mean": 766.075,
-        "tokens_max": 937,
+        "contamination": 0.2595253539997248,
+        "tokens_mean": 906.475,
+        "tokens_max": 954,
         "owner_on_card": 0.9142857142857143,
         "routed_to_right_thread": 0.8428571428571429
       },
       "2000": {
         "questions": 80,
-        "evidence_recall": 0.95,
+        "evidence_recall": 1.0,
         "evidence_recall_by_type": {
           "first_request": 1.0,
-          "decision": 0.92,
+          "decision": 1.0,
           "owner": 1.0
         },
-        "contamination": 0.33954082857525003,
-        "tokens_mean": 1153.0,
-        "tokens_max": 1774,
+        "contamination": 0.35739616624065806,
+        "tokens_mean": 1677.8,
+        "tokens_max": 1901,
         "owner_on_card": 0.9142857142857143,
         "routed_to_right_thread": 0.8428571428571429
       }

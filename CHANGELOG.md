@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- One ranked list replaces the fixed slices: keyword and vector search over the whole
+  project (contextual keys), turns next to a hit share part of its score, messages by the
+  one speaker a question names rank higher, and questions about decisions also rank the
+  thread's decision messages.
+- Local neural search by default when the `neural` extra is installed:
+  `bge-base-en-v1.5` through fastembed / ONNX Runtime (no PyTorch, about 210 MB, downloaded
+  once to `~/.contextmux/models`). Routing still uses the hashing embedder. Without the
+  extra, everything works as before with the hashing embedder.
+- The Claude Code plugin installs the `neural` extra. A background worker
+  (`contextmux worker`, 127.0.0.1 only, per-worker token, exits after 30 idle minutes)
+  keeps the model loaded, so hooks stay fast; hooks fall back to running on their own.
+- Optional cross-encoder reranker (`CONTEXTMUX_RERANKER`), off by default.
+- Search-key vectors are computed lazily in batches; models load once per process.
+- More compact context: grouped thread headers and date lines, a shorter map and card under
+  1,500 tokens, exact token accounting.
+- Hook context lists cross-thread messages only from earlier sessions.
+- Summary notes no longer count a message as "in context" that they only summarise.
+- Benchmarks: `--retrieval` / `--reranker` options, vector baseline uses the same search
+  embedder and query instruction, LoCoMo report at 1k-8k tokens, dev tuning log.
+- New settings: `RETRIEVAL_EMBEDDER`, `RERANKER`, `RERANK_K`, `NEIGHBOR_WEIGHT`,
+  `SPEAKER_BOOST`, `THREAD_WEIGHT`, `POOL_K`, `SHORT_BELOW`, `WORKER`,
+  `WORKER_IDLE_MINUTES` (all prefixed `CONTEXTMUX_`).
+
 ## 0.2.0 (unreleased)
 
 - Contextual retrieval: every message is also indexed with its thread title, owner and

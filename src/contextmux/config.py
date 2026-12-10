@@ -49,14 +49,14 @@ class Settings(BaseModel):
     # Retrieval (contextual keys: Anthropic "contextual retrieval"; LongMemEval key expansion)
     contextual_keys: bool = True
     cross_thread: bool = True
-    cross_k: int = 100
+    cross_k: int = 400
     recent_share: float = 0.2
     unified: bool = True  # rank thread and cross-thread hits in one list
     thread_weight: float = 0.0  # extra weight of active-thread rankings in that list
     speaker_boost: float = 0.5  # extra weight for messages by the one speaker a query names
     neighbor_weight: float = 0.6  # share of a hit's score given to the turns around it
     neighbor_window: int = 1  # how many turns on each side (weight decays per step)
-    pool_k: int = 200  # candidates per ranking in the unified search
+    pool_k: int = 400  # candidates per ranking in the unified search
     thread_k: int = 12  # older messages of the active thread found by search
     older_share: float = 1.0  # most of the remaining budget one older message may take
     cross_min_score: float = 0.15

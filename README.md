@@ -36,7 +36,7 @@ other threads and earlier sessions, instead of one long pile. Finished threads b
 | **Local-first** | One SQLite file on your machine. No API keys, no paid services, no account |
 | **Survives compaction** | Pinned items, the thread map and decisions are re-injected after `/compact` |
 | **Keeps owners apart** | "My app" and "Zayd's app" live in separate threads, and searches respect owners |
-| **Fast** | About 0.2 s per Claude Code hook; no model download needed (an optional 30 MB embedder is available) |
+| **Fast** | About 0.5 s per Claude Code hook; a background worker keeps the local search model loaded |
 | **Measured** | Two benchmarks in the repo, including the public LoCoMo dataset; every number below is reproducible |
 
 ### Example
@@ -92,7 +92,9 @@ On Claude Code 2.1.275 or later this also works in one step:
 /plugin install contextmux --marketplace Flotrpy/ContextMux
 ```
 
-Restart Claude Code. From then on, in every project:
+Restart Claude Code. The first session builds the plugin's environment and downloads the
+local search model (about 210 MB, once) in the background; until it is ready, search uses
+the built-in hashing embedder. From then on, in every project:
 
 | When | What ContextMux does |
 |---|---|
@@ -137,8 +139,13 @@ contextmux claude install            # --scope project for one repo only
 ContextMux is not on PyPI yet. Install from GitHub:
 
 ```bash
-pip install "git+https://github.com/Flotrpy/ContextMux"
+pip install "contextmux[neural] @ git+https://github.com/Flotrpy/ContextMux"
 ```
+
+The `neural` extra adds local neural search (fastembed / ONNX Runtime, no PyTorch; the
+210 MB model downloads once on first use). Leave it out (`pip install
+"git+https://github.com/Flotrpy/ContextMux"`) for a smaller install with no download; search
+then uses the built-in hashing embedder, which scores lower on LoCoMo (see Benchmarks).
 
 or run it without installing:
 
@@ -224,25 +231,28 @@ flowchart LR
    through `update_thread`.
 3. **Context builder.** Within a token budget: pinned items (never dropped, including your
    first message), the thread map, the active card, the newest messages of the active
-   thread, older messages of that thread found by search, matching notes, and related
-   messages from other threads and earlier sessions, each labelled with its thread, owner
-   and date so the model can tell them apart.
+   thread, then the best search hits from the whole project, each grouped under its thread,
+   owner and date so the model can tell them apart.
 4. **Archiver.** Done or idle threads become notes: a summary, each decision, open
    questions, linked by the people, projects and tools they mention.
-5. **Retriever.** SQLite FTS5 keywords, vector similarity and a one-to-two-hop walk through
-   the entity graph, merged with reciprocal rank fusion and filtered by owner, so one
-   person's project never answers for another's. Each message is indexed together with its
-   thread title, owner and speaker ("contextual retrieval"), so a short reply like "use
-   Postgres" can still be found by a search for the project it belongs to.
+5. **Search.** One ranked list over the project: SQLite FTS5 keywords and vector similarity
+   over "contextual keys" (each message indexed with its thread title, owner and speaker),
+   merged with reciprocal rank fusion. Turns next to a hit share part of its score (an answer
+   usually follows the question), messages by the one person a question names rank higher,
+   and "what did we decide" questions also rank decision messages. A named owner filters out
+   other owners' threads, so one person's project never answers for another's.
 
-The default embedder is a built-in hashing embedder: instant, deterministic, no download.
-For chats with many paraphrases, install the `fast` extra (a 30 MB static
-[model2vec](https://github.com/MinishLab/model2vec) model, CPU only, no PyTorch) and pick it
-with `CONTEXTMUX_EMBEDDER`:
+Routing uses a built-in hashing embedder: instant, deterministic, no download. Search uses
+`bge-base-en-v1.5` (local, ONNX, through [fastembed](https://github.com/qdrant/fastembed))
+when the `neural` extra is installed, and the hashing embedder otherwise. In Claude Code a
+background worker (`contextmux worker`, listening on 127.0.0.1 only, stops after 30 idle
+minutes) keeps the model loaded, so hooks stay fast. Other choices:
 
 ```bash
-pip install "contextmux[fast] @ git+https://github.com/Flotrpy/ContextMux"
-export CONTEXTMUX_EMBEDDER=hybrid      # or m2v, or st:<sentence-transformers model>
+export CONTEXTMUX_RETRIEVAL_EMBEDDER=fe:BAAI/bge-small-en-v1.5   # smaller, 67 MB
+export CONTEXTMUX_RETRIEVAL_EMBEDDER=m2v     # 30 MB static model, needs the `fast` extra
+export CONTEXTMUX_RETRIEVAL_EMBEDDER=        # hashing only, no download
+export CONTEXTMUX_RERANKER=Xenova/ms-marco-MiniLM-L-6-v2       # optional cross-encoder
 ```
 
 Switching embedders re-embeds the stored memory once, automatically.
@@ -312,12 +322,17 @@ All settings are environment variables; none are required.
 | `CONTEXTMUX_DB` | `$CONTEXTMUX_HOME/memory.db` | the SQLite file |
 | `CONTEXTMUX_SPEAKER` | `user` | your name, used as the owner of your threads |
 | `CONTEXTMUX_SPACE` | git root of the current folder | memory space (one per project) |
-| `CONTEXTMUX_EMBEDDER` | `hash` | `hash`, `hash:1024`, `m2v`, `hybrid`, `hybrid@0.5` (needs the `fast` extra) or `st:<sentence-transformers model>` |
+| `CONTEXTMUX_EMBEDDER` | `hash` | routing embedder: `hash`, `hash:1024`, `m2v`, `hybrid`, `fe:<model>` or `st:<model>` |
+| `CONTEXTMUX_RETRIEVAL_EMBEDDER` | `auto` | search embedder: `auto` (bge-base with the `neural` extra, else the routing embedder), `fe:<model>`, `m2v`, or empty |
+| `CONTEXTMUX_RERANKER` | off | cross-encoder for the top search hits, e.g. `Xenova/ms-marco-MiniLM-L-6-v2` (`neural` extra) |
+| `CONTEXTMUX_WORKER` | `auto` | background worker for Claude Code hooks: `auto` (only with a model), `on`, `off` |
 | `CONTEXTMUX_BUDGET_TOKENS` | `4000` | context budget for the proxy, chat and library |
 | `CONTEXTMUX_HOOK_BUDGET_TOKENS` | `900` | budget for what Claude Code hooks add per prompt |
 | `CONTEXTMUX_CROSS_THREAD` | `1` | add related messages from other threads and earlier sessions (`0` turns it off) |
-| `CONTEXTMUX_CROSS_K` | `40` | most related messages to add from other threads |
-| `CONTEXTMUX_RECENT_SHARE` | `0.5` | share of the remaining budget kept for the newest messages of the active thread |
+| `CONTEXTMUX_CROSS_K` | `400` | most related messages to add from other threads |
+| `CONTEXTMUX_RECENT_SHARE` | `0.2` | share of the remaining budget kept for the newest messages of the active thread |
+| `CONTEXTMUX_NEIGHBOR_WEIGHT` | `0.6` | share of a search hit's score given to the turns right before and after it |
+| `CONTEXTMUX_SPEAKER_BOOST` | `0.5` | extra weight for messages by the one speaker a question names |
 | `CONTEXTMUX_CONTEXTUAL_KEYS` | `1` | index each message with its thread title, owner and speaker |
 | `CONTEXTMUX_IDLE_MINUTES` | `120` | quiet time before a thread is paused and archived |
 | `CONTEXTMUX_HELPER_BASE_URL` | off | OpenAI-compatible endpoint for the optional helper model (e.g. `http://localhost:11434/v1`) |
@@ -325,8 +340,8 @@ All settings are environment variables; none are required.
 | `CONTEXTMUX_UPSTREAM_BASE_URL` | `http://localhost:11434/v1` | model for `chat` and `serve` |
 | `CONTEXTMUX_UPSTREAM_MODEL` | `qwen2.5:3b` | |
 
-Router thresholds (`CONTEXTMUX_JOIN_THRESHOLD`, `CONTEXTMUX_NEW_THRESHOLD`, ...) are listed
-in [src/contextmux/config.py](src/contextmux/config.py).
+Router thresholds (`CONTEXTMUX_JOIN_THRESHOLD`, `CONTEXTMUX_NEW_THRESHOLD`, ...) and the
+other search settings are listed in [src/contextmux/config.py](src/contextmux/config.py).
 
 ## Your data
 

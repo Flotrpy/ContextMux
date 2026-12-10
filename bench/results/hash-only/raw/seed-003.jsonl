@@ -1,0 +1,56 @@
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-first", "type": "first_request", "hit": false, "tokens": 986, "contamination": null, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 990, "contamination": 0.673469387755102, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T2-decision", "type": "decision", "hit": false, "tokens": 990, "contamination": 0.7959183673469388, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T3-decision", "type": "decision", "hit": false, "tokens": 988, "contamination": 1.0, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T4-decision", "type": "decision", "hit": false, "tokens": 992, "contamination": 0.5306122448979592, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T1-owner", "type": "owner", "hit": false, "tokens": 992, "contamination": 0.673469387755102, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 1000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 988, "contamination": 0.5306122448979592, "n_context_msgs": 49}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-first", "type": "first_request", "hit": false, "tokens": 1980, "contamination": null, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 1984, "contamination": 0.4, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T2-decision", "type": "decision", "hit": false, "tokens": 1984, "contamination": 0.9, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T3-decision", "type": "decision", "hit": false, "tokens": 1982, "contamination": 1.0, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T4-decision", "type": "decision", "hit": false, "tokens": 1986, "contamination": 0.7, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T1-owner", "type": "owner", "hit": false, "tokens": 1986, "contamination": 0.4, "n_context_msgs": 100}
+{"seed": 3, "condition": "truncate", "budget": 2000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 1982, "contamination": 0.7, "n_context_msgs": 100}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-first", "type": "first_request", "hit": false, "tokens": 995, "contamination": null, "n_context_msgs": 51}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 994, "contamination": 0.43859649122807015, "n_context_msgs": 57}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 997, "contamination": 0.5102040816326531, "n_context_msgs": 49}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 996, "contamination": 0.4, "n_context_msgs": 55}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 1000, "contamination": 0.5344827586206896, "n_context_msgs": 58}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 997, "contamination": 0.4107142857142857, "n_context_msgs": 57}
+{"seed": 3, "condition": "vector_rag", "budget": 1000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 1000, "contamination": 0.5789473684210527, "n_context_msgs": 58}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-first", "type": "first_request", "hit": false, "tokens": 1999, "contamination": null, "n_context_msgs": 99}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 1998, "contamination": 0.6306306306306306, "n_context_msgs": 112}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 2000, "contamination": 0.7346938775510204, "n_context_msgs": 98}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 2000, "contamination": 0.5566037735849056, "n_context_msgs": 106}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 1997, "contamination": 0.6936936936936937, "n_context_msgs": 112}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 2000, "contamination": 0.6132075471698113, "n_context_msgs": 107}
+{"seed": 3, "condition": "vector_rag", "budget": 2000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 1998, "contamination": 0.6851851851851852, "n_context_msgs": 109}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-first", "type": "first_request", "hit": true, "tokens": 221, "contamination": null, "n_context_msgs": 1, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 933, "contamination": 0.4864864864864865, "n_context_msgs": 38, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 937, "contamination": 0.0, "n_context_msgs": 34, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 930, "contamination": 0.0, "n_context_msgs": 38, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 927, "contamination": 0.40540540540540543, "n_context_msgs": 38, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 929, "contamination": 0.4411764705882353, "n_context_msgs": 35, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 1000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 924, "contamination": 0.45714285714285713, "n_context_msgs": 36, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-first", "type": "first_request", "hit": true, "tokens": 329, "contamination": null, "n_context_msgs": 1, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 1876, "contamination": 0.46835443037974683, "n_context_msgs": 80, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 1348, "contamination": 0.19148936170212766, "n_context_msgs": 48, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 1832, "contamination": 0.1891891891891892, "n_context_msgs": 75, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 1858, "contamination": 0.45569620253164556, "n_context_msgs": 80, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 1877, "contamination": 0.4457831325301205, "n_context_msgs": 84, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_threads", "budget": 2000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 1854, "contamination": 0.5128205128205128, "n_context_msgs": 79, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-first", "type": "first_request", "hit": true, "tokens": 222, "contamination": null, "n_context_msgs": 1, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 935, "contamination": 0.4864864864864865, "n_context_msgs": 38, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 939, "contamination": 0.0, "n_context_msgs": 34, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 932, "contamination": 0.0, "n_context_msgs": 38, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 929, "contamination": 0.40540540540540543, "n_context_msgs": 38, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 931, "contamination": 0.4411764705882353, "n_context_msgs": 35, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 1000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 926, "contamination": 0.45714285714285713, "n_context_msgs": 36, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-first", "type": "first_request", "hit": true, "tokens": 331, "contamination": null, "n_context_msgs": 1, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T1-decision", "type": "decision", "hit": true, "tokens": 1879, "contamination": 0.46835443037974683, "n_context_msgs": 80, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T2-decision", "type": "decision", "hit": true, "tokens": 1350, "contamination": 0.19148936170212766, "n_context_msgs": 48, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T3-decision", "type": "decision", "hit": true, "tokens": 1835, "contamination": 0.1891891891891892, "n_context_msgs": 75, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T4-decision", "type": "decision", "hit": true, "tokens": 1859, "contamination": 0.45569620253164556, "n_context_msgs": 80, "owner_ok": true, "thread_ok": false}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T1-owner", "type": "owner", "hit": true, "tokens": 1880, "contamination": 0.4457831325301205, "n_context_msgs": 84, "owner_ok": true, "thread_ok": true}
+{"seed": 3, "condition": "contextmux_notes", "budget": 2000, "qid": "Q-T4-owner", "type": "owner", "hit": true, "tokens": 1850, "contamination": 0.5194805194805194, "n_context_msgs": 78, "owner_ok": true, "thread_ok": false}

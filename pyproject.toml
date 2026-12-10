@@ -1,6 +1,6 @@
 [project]
 name = "contextmux"
-version = "0.2.0"
+version = "0.3.0"
 description = "Keeps long AI chats from mixing up topics: sorts messages into threads with owners and keeps lasting local notes. Works with Claude Code, any MCP client, or any OpenAI-compatible model."
 readme = "README.md"
 license = "Apache-2.0"

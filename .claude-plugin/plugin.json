@@ -1,7 +1,7 @@
 {
   "name": "contextmux",
   "displayName": "ContextMux",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Keeps long chats from mixing up topics: files every prompt into a topic thread with an owner, re-injects the thread map after /compact, and keeps lasting local notes across sessions. Local SQLite, no API keys.",
   "author": { "name": "florpty" },
   "homepage": "https://github.com/flotrpy/contextmux",

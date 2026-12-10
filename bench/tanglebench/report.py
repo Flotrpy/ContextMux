@@ -30,8 +30,9 @@ def render(s: dict) -> str:
         f"({len(seeds)} conversations, mean {s['conversation_tokens_mean']:.0f} tokens each, "
         f"at least {s['min_messages']} messages). Python {s['python']}, {s['platform']}.",
         "No language model is called: each condition builds the context it would send, and "
-        "the scores check that context against the ground-truth labels. Embedder: built-in "
-        "hashing embedder (`hash-512`) for every condition.",
+        "the scores check that context against the ground-truth labels. Routing embedder: "
+        f"`{s.get('embedder', 'hash-512')}`; search embedder (ContextMux search and the plain "
+        f"vector baseline): `{s.get('retrieval_embedder', s.get('embedder', 'hash-512'))}`.",
         "",
         "| Condition | Budget | Evidence recall | First request | Decisions | Owner Qs | "
         "Contamination | Tokens sent (mean) |",
@@ -96,8 +97,8 @@ def render(s: dict) -> str:
         "",
         "- Synthetic, template-written conversations; real chats are messier.",
         "- Evidence recall checks that the answer was available, not that a model used it.",
-        f"- One embedder ({s.get('embedder', 'hash')}). Router thresholds and budget split "
-        "were tuned on seeds 100-104 (and LoCoMo samples 0-1), not on the seeds reported here.",
+        "- Router thresholds and budget split were tuned on seeds 100-119 and LoCoMo "
+        "samples 0-1, not on the seeds reported here.",
         "- The notes condition only differs when threads go idle mid-conversation; the "
         "cross-session benefit of notes is covered by unit tests, not by this table.",
         "- No error bars; per-seed rows above show the spread.",
