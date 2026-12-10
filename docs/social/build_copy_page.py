@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 POSTS = HERE / "posts"
 IMAGES = HERE.parent / "images"
-BRANCH = "claude/friendly-fermat-ij3kti"
+BRANCH = "main"
 DEFAULT_BASE = f"https://raw.githubusercontent.com/Flotrpy/ContextMux/{BRANCH}/docs/images"
 IMAGE_ORDER = [
     "01-hero.png",
