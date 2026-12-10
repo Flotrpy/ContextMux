@@ -3,6 +3,7 @@ retriever together."""
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,8 @@ class Keeper:
         embedder: Embedder | None = None,
         helper: LLM | None = None,
         pin_first_message: bool = True,
+        retrieval_embedder: Embedder | None = None,
+        reranker: Any = None,
     ) -> None:
         self.s = settings or Settings.from_env()
         self.store = Store(path if path is not None else self.s.db_path)
@@ -47,6 +50,14 @@ class Keeper:
         self.conversation = conversation
         self.speaker = speaker or self.s.speaker
         self.embedder: Embedder = embedder or make_embedder(self.s.embedder)
+        if retrieval_embedder is None and self.s.retrieval_embedder:
+            retrieval_embedder = make_embedder(self.s.retrieval_embedder)
+        self.rembedder: Embedder = retrieval_embedder or self.embedder
+        self.reranker = reranker
+        if self.reranker is None and self.s.reranker:
+            from .rerank import Reranker
+
+            self.reranker = Reranker(self.s.reranker)
         if helper is None and self.s.helper_base_url:
             helper = OpenAICompatLLM(
                 self.s.helper_base_url, self.s.helper_model, timeout=self.s.helper_timeout
@@ -61,12 +72,15 @@ class Keeper:
     def _check_embedder(self) -> None:
         """Vectors from different embedders cannot be compared. If this database was built
         with another embedder, re-embed everything once."""
+        name = self.embedder.name
+        if self.rembedder is not self.embedder:
+            name += "|" + self.rembedder.name
         stored = self.store.get_meta("embedder")
-        if stored == self.embedder.name:
+        if stored == name:
             return
         if stored is not None:
             self.reembed()
-        self.store.set_meta("embedder", self.embedder.name)
+        self.store.set_meta("embedder", name)
 
     def reembed(self, batch: int = 256) -> int:
         """Recompute every stored vector with the current embedder. Returns rows updated."""
@@ -80,7 +94,7 @@ class Keeper:
         for i in range(0, len(rows), batch):
             chunk = rows[i : i + batch]
             vecs = self.embedder.embed([r["text"] for r in chunk])
-            kvecs = self.embedder.embed([r["key"] for r in chunk])
+            kvecs = self.rembedder.embed([r["key"] for r in chunk])
             db.executemany(
                 "UPDATE messages SET vec=?, kvec=? WHERE id=?",
                 [
@@ -211,9 +225,11 @@ class Keeper:
         line like "It uses Postgres" is findable as part of "Zayd's todo app"."""
         card = self.store.thread(thread_id) if thread_id is not None else None
         if card is None or not self.s.contextual_keys:
-            return text, vec
+            if self.rembedder is self.embedder:
+                return text, vec
+            return text, self.rembedder.embed([text])[0]
         key = f"{card.title} (owner {card.owner}) | {speaker}: {text}"
-        return key, self._embed(key)
+        return key, self.rembedder.embed([key])[0]
 
     def add_assistant_message(
         self, text: str, *, thread_id: int | None = None, created: float | None = None
@@ -303,17 +319,18 @@ class Keeper:
         pins = self.store.pins(self.space, self.conversation)
         thread_msgs = self.store.thread_messages(card.id) if card.id else []
         named = explicit_owner(text)
+        rvec = vec if self.rembedder is self.embedder else self.rembedder.embed([text])[0]
         mixed: list[tuple[Message, str | None]] | None = None
         if self.s.unified:
-            mixed = self._search_unified(text, vec, card.id, thread_msgs, named)
+            mixed = self._search_unified(text, rvec, card.id, thread_msgs, named)
             older, cross = [], []
         else:
             older = (
-                self._search_thread(text, vec, card.id, thread_msgs, k=self.s.thread_k)
+                self._search_thread(text, rvec, card.id, thread_msgs, k=self.s.thread_k)
                 if card.id
                 else []
             )
-            cross = self._search_cross(text, vec, card.id, named) if self.s.cross_thread else []
+            cross = self._search_cross(text, rvec, card.id, named) if self.s.cross_thread else []
         owner = named or card.owner
         notes = [
             n
@@ -393,8 +410,27 @@ class Keeper:
         for ranking, w in lists:
             for r, i in enumerate(ranking):
                 scores[i] = scores.get(i, 0.0) + w / (60 + r + 1)
+        if self.s.neighbor_weight > 0 and scores:
+            spread: dict[int, float] = {}
+            w = self.s.neighbor_weight
+            for i, sc in scores.items():
+                for d in range(1, self.s.neighbor_window + 1):
+                    for j in (i - d, i + d):
+                        spread[j] = max(spread.get(j, 0.0), sc * w**d)
+            near = self.store.messages_by_ids(list(spread))
+            for j, sc in spread.items():
+                if j in near and near[j].space == self.space:
+                    scores[j] = scores.get(j, 0.0) + sc
+        about = self._named_speaker(text)
+        if about and self.s.speaker_boost > 0:
+            pre = self.store.messages_by_ids(list(scores))
+            for i, pm in pre.items():
+                if pm.speaker.lower() == about:
+                    scores[i] *= 1.0 + self.s.speaker_boost
         ranked = [i for i, _ in sorted(scores.items(), key=lambda x: -x[1])][: n * 2]
         msgs = self.store.messages_by_ids(ranked)
+        if self.reranker is not None and ranked:
+            ranked = self._rerank(text, ranked, msgs)
         owners = {c.id: c.owner for c in self.store.threads(space=self.space)}
         out: list[tuple[Message, str | None]] = []
         for i in ranked:
@@ -414,6 +450,32 @@ class Keeper:
                 label += ", earlier session"
             out.append((m, label))
         return out
+
+    def _named_speaker(self, text: str) -> str | None:
+        """The one speaker of this space (other than the default names) that the query
+        names, lowercased, or None."""
+        low = text.lower()
+        hits = [
+            sp.lower()
+            for sp in self.store.speakers(self.space)
+            if sp.lower() not in ("user", "assistant")
+            and re.search(rf"\b{re.escape(sp.lower())}\b", low)
+        ]
+        return hits[0] if len(hits) == 1 else None
+
+    def _rerank(self, text: str, ranked: list[int], msgs: dict[int, Message]) -> list[int]:
+        assert self.reranker is not None
+        k = self.s.rerank_k
+        head = [i for i in ranked[:k] if i in msgs]
+        docs = [(i, f"{msgs[i].speaker}: {msgs[i].text}") for i in head]
+        sc = self.reranker.scores(text, docs)
+        by_rr = sorted(head, key=lambda i: -sc[i])
+        if self.s.rerank_mode == "replace":
+            new_head = by_rr
+        else:
+            fused = rrf([head, by_rr])
+            new_head = sorted(head, key=lambda i: -fused[i])
+        return new_head + ranked[k:]
 
     def _search_cross(
         self, text: str, vec: Vector, thread_id: int, named: str | None

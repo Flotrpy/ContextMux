@@ -90,9 +90,21 @@ def flatten(sample: dict) -> tuple[list[dict], list[dict]]:
     return conv, qs
 
 
-def replay(conv: list[dict], embedder: Embedder, settings: Settings) -> tuple[Keeper, float]:
+def replay(
+    conv: list[dict],
+    embedder: Embedder,
+    settings: Settings,
+    retrieval: Embedder | None = None,
+    reranker: object | None = None,
+) -> tuple[Keeper, float]:
     k = Keeper(
-        ":memory:", conversation="locomo", speaker="user", settings=settings, embedder=embedder
+        ":memory:",
+        conversation="locomo",
+        speaker="user",
+        settings=settings,
+        embedder=embedder,
+        retrieval_embedder=retrieval,
+        reranker=reranker,
     )
     t0 = time.perf_counter()
     for m in conv:
@@ -109,23 +121,35 @@ def run(
     embedder_spec: str,
     samples: list[int] | None = None,
     name: str | None = None,
+    retrieval_spec: str | None = None,
+    reranker_spec: str | None = None,
 ) -> dict:
     data = load(data_path)
     emb = make_embedder(embedder_spec)
-    settings = Settings.from_env(embedder=embedder_spec)
+    settings = Settings.from_env(
+        embedder=embedder_spec, retrieval_embedder=retrieval_spec, reranker=reranker_spec
+    )
+    # The vector baseline uses the same embedder as ContextMux's search, so the comparison
+    # is fair.
+    remb = make_embedder(settings.retrieval_embedder) if settings.retrieval_embedder else emb
+    rer = None
+    if settings.reranker:
+        from contextmux.rerank import Reranker
+
+        rer = Reranker(settings.reranker)
     rows: list[dict] = []
     ms: list[float] = []
     picked = [d for i, d in enumerate(data) if samples is None or i in samples]
     for sample in picked:
         conv, qs = flatten(sample)
         vecs = {
-            m["mid"]: v for m, v in zip(conv, emb.embed([m["text"] for m in conv]), strict=True)
+            m["mid"]: v for m, v in zip(conv, remb.embed([m["text"] for m in conv]), strict=True)
         }
-        keeper, t = replay(conv, emb, settings)
+        keeper, t = replay(conv, emb, settings, remb if remb is not emb else None, rer)
         ms.append(t)
         conditions = {
             "truncate": (cond_truncate, {}),
-            "vector_rag": (cond_vector, {"vecs": vecs, "emb": emb}),
+            "vector_rag": (cond_vector, {"vecs": vecs, "emb": remb}),
             "contextmux": (cond_keeper, {"keeper": keeper}),
         }
         for cond, (fn, kw) in conditions.items():
@@ -159,6 +183,8 @@ def run(
         grouped[r["condition"]][r["budget"]].append(r)
     summary: dict = {
         "embedder": embedder_spec,
+        "retrieval_embedder": settings.retrieval_embedder or embedder_spec,
+        "reranker": settings.reranker or None,
         "budgets": budgets,
         "samples": [s["sample_id"] for s in picked],
         "sample_indexes": samples if samples is not None else list(range(len(data))),
@@ -192,8 +218,19 @@ def main() -> None:
     ap.add_argument("--samples", type=int, nargs="*", help="sample indexes (default: all 10)")
     ap.add_argument("--out", type=Path, default=Path("bench/results/locomo"))
     ap.add_argument("--name", help="file tag for raw-*.jsonl and summary-*.json")
+    ap.add_argument("--retrieval", help="search embedder (also used by the vector baseline)")
+    ap.add_argument("--reranker", help="cross-encoder reranker model")
     args = ap.parse_args()
-    s = run(args.data, args.budgets, args.out, args.embedder, args.samples, args.name)
+    s = run(
+        args.data,
+        args.budgets,
+        args.out,
+        args.embedder,
+        args.samples,
+        args.name,
+        args.retrieval,
+        args.reranker,
+    )
     print(
         f"embedder {s['embedder']}, {s['questions_per_condition_budget']} questions, "
         f"{s['ms_per_message']:.1f} ms/message"

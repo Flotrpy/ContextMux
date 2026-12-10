@@ -289,6 +289,12 @@ class Store:
             return []
         return [(self._msg(r), float(r["rank"])) for r in rows]
 
+    def speakers(self, space: str) -> list[str]:
+        rows = self.db.execute(
+            "SELECT DISTINCT speaker FROM messages WHERE space=? AND role='user'", (space,)
+        ).fetchall()
+        return [r[0] for r in rows if r[0]]
+
     def search_keys(
         self,
         query: str,

@@ -68,10 +68,23 @@ def cond_vector(
 
 
 def replay(
-    conv: list[dict], *, notes: bool, emb: Embedder
+    conv: list[dict],
+    *,
+    notes: bool,
+    emb: Embedder,
+    retrieval: Embedder | None = None,
+    reranker: object | None = None,
 ) -> tuple[Keeper, float, list[int | None]]:
     s = Settings.from_env(idle_minutes=120.0 if notes else 1e9)
-    k = Keeper(":memory:", conversation="bench", speaker=SPEAKER, settings=s, embedder=emb)
+    k = Keeper(
+        ":memory:",
+        conversation="bench",
+        speaker=SPEAKER,
+        settings=s,
+        embedder=emb,
+        retrieval_embedder=retrieval,
+        reranker=reranker,
+    )
     routed: list[int | None] = []
     t0 = time.perf_counter()
     for m in conv:
@@ -120,11 +133,26 @@ def routing_scores(labels: list[dict], routed: list[int | None]) -> dict:
 
 
 def run(
-    seeds: list[int], budgets: list[int], out: Path, min_msgs: int, embedder: str = "hash"
+    seeds: list[int],
+    budgets: list[int],
+    out: Path,
+    min_msgs: int,
+    embedder: str = "hash",
+    retrieval: str | None = None,
+    reranker: str | None = None,
 ) -> dict:
     raw_dir = out / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     emb = make_embedder(embedder)
+    st = Settings.from_env(retrieval_embedder=retrieval, reranker=reranker)
+    # The vector baseline uses the same embedder as ContextMux's search.
+    remb = make_embedder(st.retrieval_embedder) if st.retrieval_embedder else emb
+    rer = None
+    if st.reranker:
+        from contextmux.rerank import Reranker
+
+        rer = Reranker(st.reranker)
+    rx = remb if remb is not emb else None
     agg: dict[str, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
     routing: list[dict] = []
     ms_per_msg: dict[str, list[float]] = defaultdict(list)
@@ -136,10 +164,10 @@ def run(
         topic_of = {lab["mid"]: lab["topic"] for lab in labels}
         conv_tokens.append(sum(estimate_tokens(m["text"]) + OVERHEAD for m in conv))
         vecs = {
-            m["mid"]: v for m, v in zip(conv, emb.embed([m["text"] for m in conv]), strict=True)
+            m["mid"]: v for m, v in zip(conv, remb.embed([m["text"] for m in conv]), strict=True)
         }
-        k_threads, ms_t, routed = replay(conv, notes=False, emb=emb)
-        k_notes, ms_n, _ = replay(conv, notes=True, emb=emb)
+        k_threads, ms_t, routed = replay(conv, notes=False, emb=emb, retrieval=rx, reranker=rer)
+        k_notes, ms_n, _ = replay(conv, notes=True, emb=emb, retrieval=rx, reranker=rer)
         ms_per_msg["contextmux_threads"].append(ms_t)
         ms_per_msg["contextmux_notes"].append(ms_n)
         routing.append({"seed": seed, **routing_scores(labels, routed)})
@@ -154,7 +182,7 @@ def run(
 
         conditions = {
             "truncate": (cond_truncate, {}),
-            "vector_rag": (cond_vector, {"vecs": vecs, "emb": emb}),
+            "vector_rag": (cond_vector, {"vecs": vecs, "emb": remb}),
             "contextmux_threads": (cond_keeper, {"keeper": k_threads}),
             "contextmux_notes": (cond_keeper, {"keeper": k_notes}),
         }
@@ -197,6 +225,8 @@ def run(
     summary: dict = {
         "seeds": seeds,
         "embedder": emb.name,
+        "retrieval_embedder": remb.name,
+        "reranker": st.reranker or None,
         "budgets": budgets,
         "min_messages": min_msgs,
         "conversation_tokens_mean": mean([float(x) for x in conv_tokens]),
@@ -242,8 +272,18 @@ def main() -> None:
     ap.add_argument("--min-messages", type=int, default=240)
     ap.add_argument("--out", type=Path, default=Path("bench/results"))
     ap.add_argument("--embedder", default="hash", help="hash, m2v, hybrid, hybrid@0.5, ...")
+    ap.add_argument("--retrieval", help="search embedder (also used by the vector baseline)")
+    ap.add_argument("--reranker", help="cross-encoder reranker model")
     args = ap.parse_args()
-    s = run(args.seeds, args.budgets, args.out, args.min_messages, args.embedder)
+    s = run(
+        args.seeds,
+        args.budgets,
+        args.out,
+        args.min_messages,
+        args.embedder,
+        args.retrieval,
+        args.reranker,
+    )
     print(
         json.dumps(
             {k: s[k] for k in ("routing", "ms_per_message", "conversation_tokens_mean")}, indent=2

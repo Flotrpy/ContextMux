@@ -15,6 +15,10 @@ def default_home() -> Path:
 class Settings(BaseModel):
     db_path: Path = Field(default_factory=lambda: default_home() / "memory.db")
     embedder: str = "hash"
+    retrieval_embedder: str = ""  # embedder for search keys; empty = same as `embedder`
+    reranker: str = ""  # cross-encoder model for reranking (`neural` extra); empty = off
+    rerank_k: int = 40  # candidates the reranker reorders
+    rerank_mode: str = "fuse"  # "fuse" (RRF with first stage) or "replace"
     speaker: str = "user"
 
     # Router
@@ -44,6 +48,9 @@ class Settings(BaseModel):
     recent_share: float = 0.2
     unified: bool = True  # rank thread and cross-thread hits in one list
     thread_weight: float = 0.0  # extra weight of active-thread rankings in that list
+    speaker_boost: float = 0.5  # extra weight for messages by the one speaker a query names
+    neighbor_weight: float = 0.6  # share of a hit's score given to the turns around it
+    neighbor_window: int = 1  # how many turns on each side (weight decays per step)
     pool_k: int = 200  # candidates per ranking in the unified search
     thread_k: int = 12  # older messages of the active thread found by search
     older_share: float = 1.0  # most of the remaining budget one older message may take

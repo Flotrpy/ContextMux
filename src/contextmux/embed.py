@@ -128,6 +128,22 @@ class Model2VecEmbedder:
         return [normalize([float(x) for x in v]) for v in vecs]
 
 
+class FastEmbedEmbedder:
+    """Transformer embeddings run with ONNX Runtime via fastembed (install the `neural`
+    extra): no PyTorch, CPU only, model downloaded once. `BAAI/bge-small-en-v1.5` is
+    67 MB and stronger than the static models, but slower to load and to embed."""
+
+    def __init__(self, model: str = "BAAI/bge-small-en-v1.5") -> None:
+        from fastembed import TextEmbedding
+
+        self._model = TextEmbedding(model_name=model)
+        self.name = f"fe:{model}"
+        self.dim = len(next(iter(self._model.embed(["x"]))))
+
+    def embed(self, texts: list[str]) -> list[Vector]:
+        return [normalize([float(x) for x in v]) for v in self._model.embed(texts)]
+
+
 def _local_snapshot(repo: str) -> str | None:
     """Path of an already downloaded model, so loading needs no network round trip."""
     try:
@@ -164,6 +180,8 @@ class HybridEmbedder:
 def make_embedder(spec: str) -> Embedder:
     """`hash` (default), `hash:1024`, `m2v[:<model>]`, `hybrid[:<model>]` (hash + model2vec)
     or `st:<sentence-transformers model>`."""
+    if spec == "fe" or spec.startswith("fe:"):
+        return FastEmbedEmbedder(spec[3:] or "BAAI/bge-small-en-v1.5")
     if spec.startswith("st:"):
         return SentenceTransformerEmbedder(spec[3:])
     if spec.startswith("m2v"):
@@ -179,4 +197,4 @@ def make_embedder(spec: str) -> Embedder:
     if spec.startswith("hash"):
         _, _, dim = spec.partition(":")
         return HashEmbedder(int(dim) if dim else 512)
-    raise ValueError(f"unknown embedder {spec!r}; use hash, m2v, hybrid or st:<model>")
+    raise ValueError(f"unknown embedder {spec!r}; use hash, m2v, hybrid, fe or st:<model>")

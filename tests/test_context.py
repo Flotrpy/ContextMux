@@ -58,3 +58,46 @@ def test_cross_thread_respects_named_owner(keeper):
     keeper.add_user_message("Separately, plan a trip to Montreal.")
     ctx = keeper.peek("What database does Zayd's todo app use?", budget=1500)
     assert all("owner Zayd" in label for _, label in ctx.cross)
+
+
+def test_decision_question_finds_decision_without_shared_words(keeper):
+    keeper.add_user_message("I'm planning a trip to Boston and need help with the details.")
+    keeper.add_user_message("We agreed to cap my trip at 400 dollars.")
+    for i in range(40):
+        keeper.add_user_message(f"Trip detail {i}: compare museum tickets and day {i} plans.")
+    ctx = keeper.peek("What did we decide about the budget for my trip?", budget=400)
+    assert "M-0002" in ctx.message_ids()
+
+
+def test_packed_context_stays_within_budget(keeper):
+    keeper.add_user_message("Help me plan my todo app with SQLite.")
+    for i in range(50):
+        keeper.add_user_message(f"Todo app note {i}: the sync job number {i} runs nightly.")
+    keeper.add_user_message("Separately, plan a trip to Montreal in March.")
+    for i in range(50):
+        keeper.add_user_message(f"Montreal note {i}: hotel option {i} near the old port.")
+    for budget in (300, 800, 2000):
+        ctx = keeper.peek("Which sync job runs nightly for the todo app?", budget=budget)
+        assert ctx.tokens() <= budget + 40  # role markers are not counted exactly
+
+
+def test_neighbors_of_a_hit_are_included(tmp_path):
+    from contextmux import Keeper, Settings
+
+    k = Keeper(tmp_path / "n.db", settings=Settings(neighbor_weight=0.6, recent_share=0.0))
+    k.ingest("Caroline: what did you do on Saturday?", speaker="Mel")
+    k.ingest("I went hiking near the lake with my sister.", speaker="Caroline")
+    for i in range(60):
+        k.ingest(f"Unrelated chat line {i} about recipes and soup number {i}.", speaker="Mel")
+    ctx = k.peek("What did Caroline do on Saturday?", budget=300)
+    assert "M-0002" in ctx.message_ids()
+
+
+def test_named_speaker_is_detected(tmp_path):
+    from contextmux import Keeper
+
+    k = Keeper(tmp_path / "s.db")
+    k.ingest("I love painting sunsets.", speaker="Melanie")
+    k.ingest("I joined a support group.", speaker="Caroline")
+    assert k._named_speaker("When did Melanie paint a sunrise?") == "melanie"
+    assert k._named_speaker("What do Melanie and Caroline share?") is None
