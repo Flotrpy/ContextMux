@@ -32,13 +32,14 @@ class ContextPackage:
     budget: int
     cross: list[tuple[Message, str]] = field(default_factory=list)
     dropped: int = 0
+    short: bool = False  # compact map and card for small budgets
     route_reason: str = ""
     extra: dict[str, object] = field(default_factory=dict)
 
     # ------------------------------------------------------------ renderers
     def thread_map(self) -> str:
         lines = [f"ACTIVE  {self.active.one_line()}"]
-        lines += [f"other   {c.one_line()}" for c in self.others]
+        lines += [f"other   {c.one_line(self.short)}" for c in self.others]
         return "\n".join(lines)
 
     def system_text(self, *, include_preamble: bool = True) -> str:
@@ -48,7 +49,7 @@ class ContextPackage:
         if self.pinned:
             parts.append("PINNED (never dropped):\n" + "\n".join(f"- {p}" for p in self.pinned))
         parts.append("THREAD MAP:\n" + self.thread_map())
-        parts.append("ACTIVE THREAD CARD:\n" + self.active.full())
+        parts.append("ACTIVE THREAD CARD:\n" + self.active.full(self.short))
         if self.older:
             parts.append(OLDER_HEADER + "\n" + "\n".join(_msg_line(m) for m in self.older))
         if self.notes:
@@ -152,11 +153,15 @@ def pack(
     recent_share: float = 0.5,
     older_share: float = 0.6,
     mixed: list[tuple[Message, str | None]] | None = None,
+    short_below: int = 0,
 ) -> ContextPackage:
     """Fill the budget in priority order: pinned items, map and card, the newest messages of
     the active thread (`recent_share` of what is left when there is more to add), search hits
     from older parts of the thread, long-term notes, then related messages from other threads
     and earlier sessions. Pinned items are never dropped, even past the budget."""
+    short = budget < short_below
+    if short:
+        map_max = min(map_max, max(2, budget // 300))
     others = others[:map_max]
     cross = cross or []
     pkg = ContextPackage(
@@ -168,6 +173,7 @@ def pack(
         notes=[],
         current=current,
         budget=budget,
+        short=short,
     )
     used = estimate_tokens(pkg.system_text()) + (estimate_tokens(current.text) if current else 0)
     left = max(0, budget - used)

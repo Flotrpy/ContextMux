@@ -352,6 +352,7 @@ class Keeper:
             recent_share=self.s.recent_share,
             older_share=self.s.older_share,
             mixed=mixed,
+            short_below=self.s.short_below,
         )
         pkg.route_reason = reason
         pkg.extra["pinned_mids"] = [m for _, _, m in pins if m]

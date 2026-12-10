@@ -41,13 +41,13 @@ class ThreadCard(BaseModel):
     n_messages: int = 0
     archived_at: float | None = None
 
-    def one_line(self) -> str:
+    def one_line(self, short: bool = False) -> str:
         bits = [f"T{self.id} {self.title!r}", f"owner {self.owner}", self.status]
-        if self.decisions:
+        if self.decisions and not short:
             bits.append(f"latest decision: {self.decisions[-1]}")
         return " | ".join(bits)
 
-    def full(self) -> str:
+    def full(self, short: bool = False) -> str:
         lines = [
             f"T{self.id}: {self.title}",
             f"  owner: {self.owner}",
@@ -56,11 +56,11 @@ class ThreadCard(BaseModel):
         if self.goal:
             lines.append(f"  goal: {self.goal}")
         if self.decisions:
-            lines.append("  decisions: " + "; ".join(self.decisions[-6:]))
-        if self.open_questions:
+            lines.append("  decisions: " + "; ".join(self.decisions[-3 if short else -6 :]))
+        if self.open_questions and not short:
             lines.append("  open questions: " + "; ".join(self.open_questions[-4:]))
         if self.entities:
-            lines.append("  mentions: " + ", ".join(self.entities[:10]))
+            lines.append("  mentions: " + ", ".join(self.entities[: 5 if short else 10]))
         return "\n".join(lines)
 
 

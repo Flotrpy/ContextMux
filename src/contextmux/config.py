@@ -41,6 +41,7 @@ class Settings(BaseModel):
     budget_tokens: int = 4000
     hook_budget_tokens: int = 900
     map_max_threads: int = 5
+    short_below: int = 1500  # budgets under this get a shorter map and card
     # Retrieval (contextual keys: Anthropic "contextual retrieval"; LongMemEval key expansion)
     contextual_keys: bool = True
     cross_thread: bool = True
