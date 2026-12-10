@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="576pt" height="576pt" viewBox="0 0 576 576" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-10T21:50:19.633137</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 576 
+L 576 576 
+L 576 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="text_1">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="34.56" y="86.6625" transform="rotate(-0 34.56 86.6625)">ContextMux</text>
+  </g>
+  <g id="text_2">
+   <text style="font-size: 13px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(34.56 118.632476)">Keeps long AI chats from mixing up topics.</text>
+   <text style="font-size: 13px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(34.56 141.491021)">Local, free, works with Claude Code and any model.</text>
+  </g>
+  <g id="text_3">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #0072b2" x="34.56" y="259.4625" transform="rotate(-0 34.56 259.4625)">0.839</text>
+  </g>
+  <g id="text_4">
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 284.879883)">LoCoMo, 4k tokens</text>
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 301.745898)">plain vector search: 0.743</text>
+  </g>
+  <g id="text_5">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #0072b2" x="34.56" y="357.3825" transform="rotate(-0 34.56 357.3825)">0.901</text>
+  </g>
+  <g id="text_6">
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 382.799883)">LoCoMo, 8k tokens</text>
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 399.665898)">plain vector search: 0.879</text>
+  </g>
+  <g id="text_7">
+   <text style="font-weight: 700; font-size: 30px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #0072b2" x="34.56" y="455.3025" transform="rotate(-0 34.56 455.3025)">1.000</text>
+  </g>
+  <g id="text_8">
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 480.46832)">TangleBench, 1k tokens</text>
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; fill: #111111" transform="translate(34.56 497.566367)">synthetic, template-written</text>
+  </g>
+  <g id="text_9">
+   <text style="font-size: 8.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="34.56" y="547.2" transform="rotate(-0 34.56 547.2)">Share of held-out questions whose answer reached the context. One run each. github.com/Flotrpy/ContextMux</text>
+  </g>
+ </g>
+</svg>

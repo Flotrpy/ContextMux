@@ -37,9 +37,10 @@ class ContextPackage:
     extra: dict[str, object] = field(default_factory=dict)
 
     # ------------------------------------------------------------ renderers
-    def thread_map(self) -> str:
+    def thread_map(self, short: bool | None = None) -> str:
+        short = self.short if short is None else short
         lines = [f"ACTIVE  {self.active.one_line()}"]
-        lines += [f"other   {c.one_line(self.short)}" for c in self.others]
+        lines += [f"other   {c.one_line(short)}" for c in self.others]
         return "\n".join(lines)
 
     def system_text(self, *, include_preamble: bool = True) -> str:
@@ -90,7 +91,8 @@ class ContextPackage:
         parts = []
         if include_pins and self.pinned:
             parts.append("Pinned:\n" + "\n".join(f"- {p}" for p in self.pinned))
-        parts.append(f"Thread map ({self.route_reason}):\n{self.thread_map()}")
+        # Hooks add no messages, so the map keeps each thread's latest decision.
+        parts.append(f"Thread map ({self.route_reason}):\n{self.thread_map(short=False)}")
         if self.active.decisions or self.active.open_questions or self.active.goal:
             parts.append("Active card:\n" + self.active.full())
         if self.older:

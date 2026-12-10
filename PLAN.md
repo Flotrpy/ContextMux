@@ -108,8 +108,9 @@ budget on the wrong slice, and the hashing embedder ranked indirect answers too 
 - One ranked list over the project instead of slices; no extra weight for the active
   thread (extra weight hurt both benchmarks on dev).
 - Decision-aware ranking for "what did we decide" questions; named-speaker boost;
-  neighbor expansion (the turns around a hit share its score), the largest single gain on
-  LoCoMo dev (4k: 0.817 to 0.883 with bge-small).
+  neighbor expansion (the turns around a hit share its score), the largest of the ranking
+  changes on LoCoMo dev (4k: 0.817 to 0.883 with bge-small); switching the search model from
+  hashing to bge-small was a slightly larger step (0.730 to 0.804).
 - Search embedder separate from the routing embedder. `bge-base-en-v1.5` through fastembed
   (ONNX Runtime, Apache-2.0 model, no PyTorch) is the default when the `neural` extra is
   installed. A cross-encoder reranker only helped at 1,000 tokens, so it is opt-in.

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="576pt" height="303.84pt" viewBox="0 0 576 303.84" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-10T21:50:23.117034</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 303.84 
+L 576 303.84 
+L 576 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 28.3392 273.456 
+L 547.6608 273.456 
+Q 552.96 273.456 552.96 271.58544 
+L 552.96 88.27056 
+Q 552.96 86.4 547.6608 86.4 
+L 28.3392 86.4 
+Q 23.04 86.4 23.04 88.27056 
+L 23.04 271.58544 
+Q 23.04 273.456 28.3392 273.456 
+z
+" clip-path="url(#pe9554bccf0)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 99.638992)">[ContextMux] This prompt was filed under T3 ('Plan a trip to Montreal in March.'), a new thread.</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 108.54168)"/>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 121.652867)">Thread map (no thread is similar enough):</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 132.593305)">ACTIVE  T3 'Plan a trip to Montreal in March.' | owner user | open</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 143.613305)">other   T2 "My friend Zayd is building a todo app too; Zayd's app uses…" | owner Zayd | open</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 154.633305)">other   T1 'Help me plan my todo app.' | owner user | open | latest decision: Let's use SQLite.</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 163.64168)"/>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 177.495055)">Active card:</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 187.798992)">T3: Plan a trip to Montreal in March.</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 198.775649)">  owner: user</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 209.599711)">  status: open</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 220.832867)">  goal: Plan a trip to Montreal in March.</text>
+    <text style="font-size: 7.6px; font-family: 'DejaVu Sans Mono'; fill: #111111" transform="translate(33.6384 232.615242)">  mentions: Montreal</text>
+   </g>
+  </g>
+  <g id="text_2">
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="23.3603" transform="rotate(-0 23.04 23.3603)">Figure 7</text>
+  </g>
+  <g id="text_3">
+   <text style="font-weight: 600; font-size: 15px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="23.04" y="40.35765" transform="rotate(-0 23.04 40.35765)">What Claude Code receives with a prompt</text>
+  </g>
+  <g id="text_4">
+   <text style="font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="54.228675" transform="rotate(-0 23.04 54.228675)">Real hook output after three prompts: two todo apps with different owners, then a trip</text>
+  </g>
+  <g id="text_5">
+   <text style="font-size: 8.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="292.674507" transform="rotate(-0 23.04 292.674507)">From README.md. github.com/Flotrpy/ContextMux</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pe9554bccf0">
+   <rect x="23.04" y="86.4" width="529.92" height="187.056"/>
+  </clipPath>
+ </defs>
+</svg>

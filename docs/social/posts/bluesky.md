@@ -1,0 +1,1 @@
+ContextMux sorts long AI chats into topic threads with owners and keeps local memory, free and with no API keys. On held-out LoCoMo it finds the answer for 0.839 of questions at 4k tokens vs 0.743 for plain vector search. Claude Code plugin. github.com/Flotrpy/ContextMux

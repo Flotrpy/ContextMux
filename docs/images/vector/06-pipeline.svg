@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="576pt" height="331.2pt" viewBox="0 0 576 331.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-10T21:50:22.594558</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 331.2 
+L 576 331.2 
+L 576 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 24.31872 204.390144 
+L 104.99328 204.390144 
+Q 111.49056 204.390144 111.49056 201.687552 
+L 111.49056 88.178688 
+Q 111.49056 85.476096 104.99328 85.476096 
+L 24.31872 85.476096 
+Q 17.82144 85.476096 17.82144 88.178688 
+L 17.82144 201.687552 
+Q 17.82144 204.390144 24.31872 204.390144 
+z
+" clip-path="url(#p15c0e2d7d2)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 133.14816 204.390144 
+L 213.82272 204.390144 
+Q 220.32 204.390144 220.32 201.687552 
+L 220.32 88.178688 
+Q 220.32 85.476096 213.82272 85.476096 
+L 133.14816 85.476096 
+Q 126.65088 85.476096 126.65088 88.178688 
+L 126.65088 201.687552 
+Q 126.65088 204.390144 133.14816 204.390144 
+z
+" clip-path="url(#p15c0e2d7d2)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 241.9776 204.390144 
+L 322.65216 204.390144 
+Q 329.14944 204.390144 329.14944 201.687552 
+L 329.14944 88.178688 
+Q 329.14944 85.476096 322.65216 85.476096 
+L 241.9776 85.476096 
+Q 235.48032 85.476096 235.48032 88.178688 
+L 235.48032 201.687552 
+Q 235.48032 204.390144 241.9776 204.390144 
+z
+" clip-path="url(#p15c0e2d7d2)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 350.80704 204.390144 
+L 431.4816 204.390144 
+Q 437.97888 204.390144 437.97888 201.687552 
+L 437.97888 88.178688 
+Q 437.97888 85.476096 431.4816 85.476096 
+L 350.80704 85.476096 
+Q 344.30976 85.476096 344.30976 88.178688 
+L 344.30976 201.687552 
+Q 344.30976 204.390144 350.80704 204.390144 
+z
+" clip-path="url(#p15c0e2d7d2)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 459.63648 204.390144 
+L 540.31104 204.390144 
+Q 546.80832 204.390144 546.80832 201.687552 
+L 546.80832 88.178688 
+Q 546.80832 85.476096 540.31104 85.476096 
+L 459.63648 85.476096 
+Q 453.1392 85.476096 453.1392 88.178688 
+L 453.1392 201.687552 
+Q 453.1392 204.390144 459.63648 204.390144 
+z
+" clip-path="url(#p15c0e2d7d2)" style="fill: #f4f5f7; stroke: #cfcfcf; stroke-width: 0.9; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 600; font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="28.1088" y="104.431395" transform="rotate(-0 28.1088 104.431395)">1  Route</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(28.1088 118.536103)">Pick a topic thread</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(28.1088 132.90247)">or start one; a</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(28.1088 147.296384)">new person gets</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(28.1088 163.06697)">their own</text>
+   </g>
+   <g id="patch_7">
+    <path d="M 113.492936 144.93312 
+Q 119.071249 144.93312 123.531528 144.93312 
+" style="fill: none; stroke: #4a4a4a; stroke-linecap: round"/>
+    <path d="M 119.531528 142.93312 
+L 123.531528 144.93312 
+L 119.531528 146.93312 
+z
+" style="fill: #4a4a4a; stroke: #4a4a4a; stroke-linecap: round"/>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 600; font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="136.93824" y="104.431395" transform="rotate(-0 136.93824 104.431395)">2  Card</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(136.93824 118.485712)">Title, owner, goal,</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(136.93824 133.104033)">decisions, open</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(136.93824 147.671962)">questions</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 222.322376 144.93312 
+Q 227.900689 144.93312 232.360968 144.93312 
+" style="fill: none; stroke: #4a4a4a; stroke-linecap: round"/>
+    <path d="M 228.360968 142.93312 
+L 232.360968 144.93312 
+L 228.360968 146.93312 
+z
+" style="fill: #4a4a4a; stroke: #4a4a4a; stroke-linecap: round"/>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 600; font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="245.76768" y="104.431395" transform="rotate(-0 245.76768 104.431395)">3  Search</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(245.76768 118.416509)">Keywords and</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(245.76768 133.824283)">vectors over each</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(245.76768 147.621572)">message with its</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(245.76768 162.960142)">thread and owner</text>
+   </g>
+   <g id="patch_9">
+    <path d="M 331.151816 144.93312 
+Q 336.730129 144.93312 341.190408 144.93312 
+" style="fill: none; stroke: #4a4a4a; stroke-linecap: round"/>
+    <path d="M 337.190408 142.93312 
+L 341.190408 144.93312 
+L 337.190408 146.93312 
+z
+" style="fill: #4a4a4a; stroke: #4a4a4a; stroke-linecap: round"/>
+   </g>
+   <g id="text_7">
+    <text style="font-weight: 600; font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="354.59712" y="104.431395" transform="rotate(-0 354.59712 104.431395)">4  Score</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(354.59712 118.485712)">Neighbor turns</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(354.59712 133.227658)">share a hit's score;</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(354.59712 147.569165)">the named speaker</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(354.59712 162.189501)">ranks higher</text>
+   </g>
+   <g id="patch_10">
+    <path d="M 439.981256 144.93312 
+Q 445.559569 144.93312 450.019848 144.93312 
+" style="fill: none; stroke: #4a4a4a; stroke-linecap: round"/>
+    <path d="M 446.019848 142.93312 
+L 450.019848 144.93312 
+L 446.019848 146.93312 
+z
+" style="fill: #4a4a4a; stroke: #4a4a4a; stroke-linecap: round"/>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 600; font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="463.42656" y="104.431395" transform="rotate(-0 463.42656 104.431395)">5  Pack</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(463.42656 118.536103)">Pins, map, card,</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(463.42656 133.124861)">newest turns, then</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(463.42656 147.655165)">hits by rank until</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(463.42656 162.233845)">the budget is full</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(19.9872 258.639916)">Search model: bge-base-en-v1.5 through ONNX Runtime when the neural extra is installed,</text>
+    <text style="font-size: 8.6px; font-family: 'Inter', 'DejaVu Sans'; fill: #4a4a4a" transform="translate(19.9872 274.248412)">else a built-in hashing embedder. Routing always uses the hashing embedder.</text>
+   </g>
+  </g>
+  <g id="text_12">
+   <text style="font-size: 10px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="24.5915" transform="rotate(-0 23.04 24.5915)">Figure 6</text>
+  </g>
+  <g id="text_13">
+   <text style="font-weight: 600; font-size: 15px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #111111" x="23.04" y="42.68325" transform="rotate(-0 23.04 42.68325)">How a message becomes a context</text>
+  </g>
+  <g id="text_14">
+   <text style="font-size: 10.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="58.195875" transform="rotate(-0 23.04 58.195875)">One SQLite file; no API keys</text>
+  </g>
+  <g id="text_15">
+   <text style="font-size: 8.5px; font-family: 'Inter', 'DejaVu Sans'; text-anchor: start; fill: #4a4a4a" x="23.04" y="319.213707" transform="rotate(-0 23.04 319.213707)">github.com/Flotrpy/ContextMux</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p15c0e2d7d2">
+   <rect x="17.28" y="72.864" width="541.44" height="225.216"/>
+  </clipPath>
+ </defs>
+</svg>

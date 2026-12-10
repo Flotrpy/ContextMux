@@ -63,9 +63,6 @@ T3: Plan a trip to Montreal in March.
   status: open
   goal: Plan a trip to Montreal in March.
   mentions: Montreal
-
-Related messages from other threads (check the owner):
-[M-0001, T1, owner user] Help me plan my todo app. Let's use SQLite.
 ```
 
 ## The problem
