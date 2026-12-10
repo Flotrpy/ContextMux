@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from .embed import Vector, from_blob, to_blob
@@ -137,6 +137,8 @@ class Store:
         )
         self.db.commit()
         self._kvec_cache: dict[int, Vector] = {}
+        # Computes key vectors for messages stored with `defer_kvec` (set by Keeper).
+        self.kvec_fn: Callable[[list[str]], list[Vector]] | None = None
 
     def close(self) -> None:
         self.db.close()
@@ -174,7 +176,10 @@ class Store:
         created: float | None = None,
         key: str | None = None,
         kvec: Vector | None = None,
+        defer_kvec: bool = False,
     ) -> Message:
+        """Store a message. With `defer_kvec`, its key vector is computed later, in a batch,
+        by `kvec_fn` the first time a search needs it."""
         mid = self.next_mid(conversation)
         ts = created if created is not None else time.time()
         kv = kvec if kvec is not None else vec
@@ -191,12 +196,13 @@ class Store:
                 text,
                 ts,
                 to_blob(vec),
-                to_blob(kv),
+                None if defer_kvec else to_blob(kv),
             ),
         )
         mid_id = int(cur.lastrowid or 0)
         self.db.execute("INSERT INTO message_keys(rowid, key) VALUES(?, ?)", (mid_id, key or text))
-        self._kvec_cache[mid_id] = kv
+        if not defer_kvec:
+            self._kvec_cache[mid_id] = kv
         self.db.commit()
         return self.message(int(cur.lastrowid or 0))  # type: ignore[return-value]
 
@@ -358,13 +364,32 @@ class Store:
         rows = self.db.execute(sql, args).fetchall()
         ids = [r["id"] for r in rows if exclude_thread is None or r["thread_id"] != exclude_thread]
         missing = [i for i in ids if i not in self._kvec_cache]
+        todo: list[tuple[int, str]] = []
         for start in range(0, len(missing), 500):
             chunk = missing[start : start + 500]
             q = ",".join("?" * len(chunk))
             for r in self.db.execute(
-                f"SELECT id, COALESCE(kvec, vec) AS v FROM messages WHERE id IN ({q})", chunk
+                "SELECT m.id, m.kvec, m.vec, COALESCE(k.key, m.text) AS key FROM messages m "
+                f"LEFT JOIN message_keys k ON k.rowid = m.id WHERE m.id IN ({q})",
+                chunk,
             ):
-                self._kvec_cache[r["id"]] = from_blob(r["v"])
+                if r["kvec"] is not None:
+                    self._kvec_cache[r["id"]] = from_blob(r["kvec"])
+                elif self.kvec_fn is not None:
+                    todo.append((r["id"], r["key"]))
+                else:
+                    self._kvec_cache[r["id"]] = from_blob(r["vec"])
+        if todo and self.kvec_fn is not None:
+            for start in range(0, len(todo), 256):
+                part = todo[start : start + 256]
+                vecs = self.kvec_fn([k for _, k in part])
+                self.db.executemany(
+                    "UPDATE messages SET kvec=? WHERE id=?",
+                    [(to_blob(v), i) for (i, _), v in zip(part, vecs, strict=True)],
+                )
+                for (i, _), v in zip(part, vecs, strict=True):
+                    self._kvec_cache[i] = v
+            self.db.commit()
         return {i: self._kvec_cache[i] for i in ids}
 
     def messages_by_ids(self, ids: Iterable[int]) -> dict[int, Message]:

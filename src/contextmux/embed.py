@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import zlib
 from array import array
+from pathlib import Path
 from typing import Protocol
 
 from .text import content_tokens
@@ -128,6 +129,71 @@ class Model2VecEmbedder:
         return [normalize([float(x) for x in v]) for v in vecs]
 
 
+def models_dir() -> Path:
+    """Downloaded ONNX models live here (not in the system temp folder, which is cleared)."""
+    from .config import default_home
+
+    return default_home() / "models"
+
+
+# Default search model when the `neural` extra is installed (CONTEXTMUX_RETRIEVAL_EMBEDDER=auto).
+AUTO_MODEL = "BAAI/bge-base-en-v1.5"
+ALLOW_DOWNLOAD = True  # hooks running in their own process set this to False
+
+
+def resolve_auto() -> str:
+    """`fe:<AUTO_MODEL>` if fastembed is installed and the model is available (or may be
+    downloaded now); otherwise "" (search uses the routing embedder)."""
+    try:
+        import fastembed  # noqa: F401
+    except ImportError:
+        return ""
+    spec = f"fe:{AUTO_MODEL}"
+    if spec in _CACHE:
+        return spec
+    try:
+        if ALLOW_DOWNLOAD:
+            _CACHE[spec] = FastEmbedEmbedder(AUTO_MODEL)
+        else:
+            with _quiet_fastembed():
+                _CACHE[spec] = FastEmbedEmbedder(AUTO_MODEL, local_only=True)
+    except Exception:
+        return ""
+    return spec
+
+
+class _quiet_fastembed:
+    """fastembed logs an error when a model is not cached yet; checking the cache is not an
+    error for us, so silence its logger for the duration."""
+
+    def __enter__(self) -> None:
+        try:
+            from loguru import logger
+
+            logger.disable("fastembed")
+        except ImportError:
+            pass
+
+    def __exit__(self, *exc: object) -> None:
+        try:
+            from loguru import logger
+
+            logger.enable("fastembed")
+        except ImportError:
+            pass
+
+
+def resolve_spec(spec: str) -> str:
+    """Turn "auto" into a concrete embedder spec ("" means: use the routing embedder)."""
+    return resolve_auto() if spec == "auto" else spec
+
+
+def neural_available() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("fastembed") is not None
+
+
 # Query instructions published on the model cards; passages are embedded without them.
 QUERY_PREFIXES = {
     "BAAI/bge-": "Represent this sentence for searching relevant passages: ",
@@ -140,10 +206,12 @@ class FastEmbedEmbedder:
     extra): no PyTorch, CPU only, model downloaded once. `BAAI/bge-small-en-v1.5` is
     67 MB and stronger than the static models, but slower to load and to embed."""
 
-    def __init__(self, model: str = "BAAI/bge-small-en-v1.5") -> None:
+    def __init__(self, model: str = "BAAI/bge-small-en-v1.5", local_only: bool = False) -> None:
         from fastembed import TextEmbedding
 
-        self._model = TextEmbedding(model_name=model)
+        self._model = TextEmbedding(
+            model_name=model, cache_dir=str(models_dir()), local_files_only=local_only
+        )
         self.name = f"fe:{model}"
         self.query_prefix = next((p for key, p in QUERY_PREFIXES.items() if key in model), "")
         self.dim = len(next(iter(self._model.embed(["x"]))))

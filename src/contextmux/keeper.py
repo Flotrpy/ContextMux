@@ -51,8 +51,15 @@ class Keeper:
         self.speaker = speaker or self.s.speaker
         self.embedder: Embedder = embedder or make_embedder(self.s.embedder)
         if retrieval_embedder is None and self.s.retrieval_embedder:
-            retrieval_embedder = make_embedder(self.s.retrieval_embedder)
+            from .embed import resolve_spec
+
+            spec = resolve_spec(self.s.retrieval_embedder)
+            if spec and spec != self.embedder.name and spec != self.s.embedder:
+                retrieval_embedder = make_embedder(spec)
         self.rembedder: Embedder = retrieval_embedder or self.embedder
+        if self.rembedder is not self.embedder:
+            # Key vectors from a model-backed embedder are computed lazily, in batches.
+            self.store.kvec_fn = self.rembedder.embed
         self.reranker = reranker
         if self.reranker is None and self.s.reranker:
             from .rerank import get_reranker
@@ -206,6 +213,7 @@ class Keeper:
             created=now,
             key=key,
             kvec=kvec,
+            defer_kvec=kvec is None,
         )
         if first and self.pin_first_message:
             self.store.add_pin(
@@ -220,16 +228,17 @@ class Keeper:
 
     def _key(
         self, thread_id: int | None, speaker: str, text: str, vec: Vector
-    ) -> tuple[str, Vector]:
+    ) -> tuple[str, Vector | None]:
         """Contextual key for indexing: the message plus its thread title and owner, so a
-        line like "It uses Postgres" is findable as part of "Zayd's todo app"."""
+        line like "It uses Postgres" is findable as part of "Zayd's todo app". The key
+        vector is None when a separate search embedder will compute it later."""
         card = self.store.thread(thread_id) if thread_id is not None else None
-        if card is None or not self.s.contextual_keys:
-            if self.rembedder is self.embedder:
-                return text, vec
-            return text, self.rembedder.embed([text])[0]
-        key = f"{card.title} (owner {card.owner}) | {speaker}: {text}"
-        return key, self.rembedder.embed([key])[0]
+        key = text
+        if card is not None and self.s.contextual_keys:
+            key = f"{card.title} (owner {card.owner}) | {speaker}: {text}"
+        if self.rembedder is not self.embedder:
+            return key, None
+        return key, vec if key == text else self._embed(key)
 
     def add_assistant_message(
         self, text: str, *, thread_id: int | None = None, created: float | None = None
@@ -249,6 +258,7 @@ class Keeper:
             created=created,
             key=key,
             kvec=kvec,
+            defer_kvec=kvec is None,
         )
         if tid is not None:
             self._touch(tid, msg)

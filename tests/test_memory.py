@@ -110,3 +110,26 @@ def test_model2vec_embedder_if_installed():
         ]
     )
     assert cosine(a, b) > cosine(a, c)
+
+
+def test_search_embedder_vectors_are_computed_lazily_in_batches(tmp_path):
+    from contextmux import Keeper, Settings
+    from contextmux.embed import HashEmbedder
+
+    calls: list[int] = []
+
+    class Counting(HashEmbedder):
+        def embed(self, texts):
+            calls.append(len(texts))
+            return super().embed(texts)
+
+    k = Keeper(tmp_path / "lazy.db", settings=Settings(), retrieval_embedder=Counting(256))
+    for i in range(30):
+        k.ingest(f"Garden note {i}: the tomatoes in bed {i} need water.")
+    assert calls == []  # nothing embedded with the search embedder while storing
+    ctx = k.peek("Which bed of tomatoes needs water?", budget=600)
+    assert ctx.message_ids()
+    assert max(calls) >= 30  # one batch for the stored keys
+    n = k.store.db.execute("SELECT COUNT(*) FROM messages WHERE kvec IS NULL").fetchone()[0]
+    assert n == 0
+    k.close()

@@ -122,6 +122,10 @@ def cmd_hook(args: argparse.Namespace) -> None:
                 sys.stdout.write(out)
             return
         worker.spawn()
+        # The worker downloads models; a hook running on its own never waits for that.
+        from . import embed
+
+        embed.ALLOW_DOWNLOAD = False
     from .claude.hooks import run
 
     out = run(args.event, raw)

@@ -51,7 +51,7 @@ class ContextPackage:
         parts.append("THREAD MAP:\n" + self.thread_map())
         parts.append("ACTIVE THREAD CARD:\n" + self.active.full(self.short))
         if self.older:
-            parts.append(OLDER_HEADER + "\n" + "\n".join(_msg_line(m) for m in self.older))
+            parts.append("\n".join([OLDER_HEADER, *_dated_lines(self.older)]))
         if self.notes:
             parts.append(
                 "LONG-TERM NOTES (from earlier threads):\n"
@@ -59,12 +59,16 @@ class ContextPackage:
             )
         if self.cross:
             lines = [CROSS_HEADER]
+            group: list[Message] = []
             last = None
             for m, label in self.cross:
                 if label != last:
+                    lines += _dated_lines(group)
+                    group = []
                     lines.append(f"{label}:")
                     last = label
-                lines.append(_msg_line(m))
+                group.append(m)
+            lines += _dated_lines(group)
             parts.append("\n".join(lines))
         return "\n\n".join(parts)
 
@@ -96,10 +100,15 @@ class ContextPackage:
             )
         if self.notes:
             parts.append("Recalled notes:\n" + "\n".join(_note_line(n) for n in self.notes))
-        if self.cross:
+        # The agent already holds this session's transcript, so only messages from
+        # earlier sessions are new to it.
+        earlier = [
+            (m, label) for m, label in self.cross if m.conversation != self.active.conversation
+        ]
+        if earlier:
             parts.append(
-                "Related messages from other threads (check the owner):\n"
-                + "\n".join(f"[{m.mid}, {label}] {_clip(m.text, 300)}" for m, label in self.cross)
+                "Related messages from earlier sessions (check the owner):\n"
+                + "\n".join(f"[{m.mid}, {label}] {_clip(m.text, 300)}" for m, label in earlier)
             )
         return "\n\n".join(parts)
 
@@ -123,9 +132,25 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def _date(m: Message) -> str:
+    return datetime.fromtimestamp(m.created).strftime("%Y-%m-%d")
+
+
 def _msg_line(m: Message) -> str:
-    date = datetime.fromtimestamp(m.created).strftime("%Y-%m-%d")
-    return f"[{m.mid} {date}] {m.speaker}: {m.text}"
+    return f"[{m.mid}] {m.speaker}: {m.text}"
+
+
+def _dated_lines(msgs: list[Message]) -> list[str]:
+    """Message lines with a date line wherever the date changes."""
+    out: list[str] = []
+    last = None
+    for m in msgs:
+        d = _date(m)
+        if d != last:
+            out.append(f"({d})")
+            last = d
+        out.append(_msg_line(m))
+    return out
 
 
 def _cost(text: str) -> int:
@@ -200,10 +225,13 @@ def pack(
     older: list[Message] = []
     kept_cross: list[tuple[Message, str]] = []
     labels_used: set[str] = set()
+    dates_used: set[tuple[str | None, str]] = set()
     for m, mlabel in mixed or []:
         if m.id in seen:
             continue
         t = _cost(_msg_line(m))
+        dkey = (mlabel, _date(m))
+        t += 0 if dkey in dates_used else _cost(f"({dkey[1]})")
         if mlabel is None:
             t += 0 if older else _cost(OLDER_HEADER) + 1
         else:
@@ -218,6 +246,7 @@ def pack(
         else:
             kept_cross.append((m, mlabel))
             labels_used.add(mlabel)
+        dates_used.add(dkey)
         seen.add(m.id)
         left -= t
     for m in older_candidates:
@@ -244,7 +273,7 @@ def pack(
             break
         if m.id in seen:
             continue
-        t = _cost(_msg_line(m))
+        t = _cost(_msg_line(m)) + _cost(f"({_date(m)})")
         t += 0 if kept_cross else _cost(CROSS_HEADER) + 1
         t += 0 if label in labels_used else _cost(label + ":")
         if t > left:

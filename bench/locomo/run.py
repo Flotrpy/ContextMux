@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 from contextmux import Keeper, Settings
-from contextmux.embed import Embedder, make_embedder
+from contextmux.embed import Embedder, make_embedder, resolve_spec
 
 from ..tanglebench.run import cond_keeper, cond_truncate, cond_vector
 
@@ -131,7 +131,8 @@ def run(
     )
     # The vector baseline uses the same embedder as ContextMux's search, so the comparison
     # is fair.
-    remb = make_embedder(settings.retrieval_embedder) if settings.retrieval_embedder else emb
+    rspec = resolve_spec(settings.retrieval_embedder)
+    remb = make_embedder(rspec) if rspec else emb
     rer = None
     if settings.reranker:
         from contextmux.rerank import Reranker
@@ -183,7 +184,7 @@ def run(
         grouped[r["condition"]][r["budget"]].append(r)
     summary: dict = {
         "embedder": embedder_spec,
-        "retrieval_embedder": settings.retrieval_embedder or embedder_spec,
+        "retrieval_embedder": remb.name,
         "reranker": settings.reranker or None,
         "budgets": budgets,
         "samples": [s["sample_id"] for s in picked],

@@ -14,7 +14,9 @@ class Reranker:
     def __init__(self, model: str = "Xenova/ms-marco-MiniLM-L-6-v2", cache: int = 512) -> None:
         from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-        self._model = TextCrossEncoder(model_name=model)
+        from .embed import models_dir
+
+        self._model = TextCrossEncoder(model_name=model, cache_dir=str(models_dir()))
         self.name = model
         self._cache: OrderedDict[tuple[str, int], float] = OrderedDict()
         self._max = cache * 64

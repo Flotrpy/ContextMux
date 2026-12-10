@@ -15,7 +15,9 @@ def default_home() -> Path:
 class Settings(BaseModel):
     db_path: Path = Field(default_factory=lambda: default_home() / "memory.db")
     embedder: str = "hash"
-    retrieval_embedder: str = ""  # embedder for search keys; empty = same as `embedder`
+    # Embedder for search keys. "auto": a local ONNX model (bge-base-en-v1.5) when the
+    # `neural` extra is installed, else the same as `embedder`. "" = same as `embedder`.
+    retrieval_embedder: str = "auto"
     reranker: str = ""  # cross-encoder model for reranking (`neural` extra); empty = off
     rerank_k: int = 40  # candidates the reranker reorders
     rerank_mode: str = "fuse"  # "fuse" (RRF with first stage) or "replace"

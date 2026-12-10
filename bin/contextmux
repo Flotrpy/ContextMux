@@ -3,7 +3,7 @@
 # where bin/ is on the Bash PATH). Needs uv: https://docs.astral.sh/uv/
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 if command -v uv >/dev/null 2>&1; then
-  exec uv run --quiet --frozen --no-dev --project "$ROOT" contextmux "$@"
+  exec uv run --quiet --frozen --no-dev --extra neural --project "$ROOT" contextmux "$@"
 fi
 if command -v python3 >/dev/null 2>&1 && python3 -c "import contextmux" 2>/dev/null; then
   exec python3 -m contextmux "$@"

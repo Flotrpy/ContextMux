@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from contextmux import Keeper, Settings
-from contextmux.embed import Embedder, cosine, embed_query, make_embedder
+from contextmux.embed import Embedder, cosine, embed_query, make_embedder, resolve_spec
 from contextmux.text import estimate_tokens
 
 from .generate import SPEAKER, generate
@@ -146,7 +146,8 @@ def run(
     emb = make_embedder(embedder)
     st = Settings.from_env(retrieval_embedder=retrieval, reranker=reranker)
     # The vector baseline uses the same embedder as ContextMux's search.
-    remb = make_embedder(st.retrieval_embedder) if st.retrieval_embedder else emb
+    rspec = resolve_spec(st.retrieval_embedder)
+    remb = make_embedder(rspec) if rspec else emb
     rer = None
     if st.reranker:
         from contextmux.rerank import Reranker

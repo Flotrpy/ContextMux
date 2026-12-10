@@ -5,10 +5,15 @@ import time
 from contextmux import worker
 
 
-def test_wanted_only_for_model_backed_settings():
+def test_wanted_only_for_model_backed_settings(monkeypatch):
+    import contextmux.embed
     from contextmux import Settings
 
+    monkeypatch.setattr(contextmux.embed, "neural_available", lambda: False)
     assert not worker.wanted(Settings())
+    assert not worker.wanted(Settings(retrieval_embedder=""))
+    monkeypatch.setattr(contextmux.embed, "neural_available", lambda: True)
+    assert worker.wanted(Settings())
     assert worker.wanted(Settings(retrieval_embedder="m2v"))
     assert worker.wanted(Settings(worker="on"))
     assert not worker.wanted(Settings(retrieval_embedder="m2v", worker="off"))

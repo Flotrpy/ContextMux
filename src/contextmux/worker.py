@@ -48,8 +48,14 @@ def wanted(settings: Settings) -> bool:
         return True
     if settings.worker == "off":
         return False
-    specs = [settings.embedder, settings.retrieval_embedder or settings.embedder]
-    return bool(settings.reranker) or any(not s.startswith("hash") for s in specs)
+    from .embed import neural_available
+
+    if settings.reranker or not settings.embedder.startswith("hash"):
+        return True
+    r = settings.retrieval_embedder
+    if r == "auto":
+        return neural_available()
+    return bool(r) and not r.startswith("hash")
 
 
 # ------------------------------------------------------------------ client
@@ -140,11 +146,12 @@ def serve(idle_minutes: float | None = None) -> None:
     srv.token = secrets.token_hex(16)
     srv.last = time.time()
     # Load the models once, before announcing the worker.
-    from .embed import make_embedder
+    from .embed import make_embedder, resolve_spec
 
     make_embedder(settings.embedder)
-    if settings.retrieval_embedder:
-        make_embedder(settings.retrieval_embedder)
+    spec = resolve_spec(settings.retrieval_embedder)
+    if spec:
+        make_embedder(spec)
     if settings.reranker:
         from .rerank import get_reranker
 

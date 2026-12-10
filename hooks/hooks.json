@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --frozen --no-dev --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook session-start",
+            "command": "uv run --quiet --frozen --no-dev --extra neural --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook session-start",
             "timeout": 120
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --frozen --no-dev --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook user-prompt",
+            "command": "uv run --quiet --frozen --no-dev --extra neural --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook user-prompt",
             "timeout": 30
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --frozen --no-dev --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook stop",
+            "command": "uv run --quiet --frozen --no-dev --extra neural --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook stop",
             "timeout": 30
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --frozen --no-dev --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook pre-compact",
+            "command": "uv run --quiet --frozen --no-dev --extra neural --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook pre-compact",
             "timeout": 30
           }
         ]
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --frozen --no-dev --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook session-end",
+            "command": "uv run --quiet --frozen --no-dev --extra neural --project \"${CLAUDE_PLUGIN_ROOT}\" contextmux hook session-end",
             "timeout": 30
           }
         ]
