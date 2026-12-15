@@ -2,6 +2,10 @@
 
 ## 0.3.0 (unreleased)
 
+- `contextmux import FILE [--dry-run]` restores the notes and pins of a `contextmux export` into the
+  current space, skipping duplicates, so memory can move between machines. Threads and messages
+  are not restored (the export holds only thread cards).
+
 - One ranked list replaces the fixed slices: keyword and vector search over the whole
   project (contextual keys), turns next to a hit share part of its score, messages by the
   one speaker a question names rank higher, and questions about decisions also rank the
