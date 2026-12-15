@@ -93,6 +93,25 @@ def cmd_export(args: argparse.Namespace) -> None:
         print(text)
 
 
+def cmd_import(args: argparse.Namespace) -> None:
+    try:
+        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text()
+        data = json.loads(text)
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"cannot read {args.file}: {e}")
+    with _keeper(args) as k:
+        try:
+            c = k.import_memory(data, dry_run=args.dry_run)
+        except ValueError as e:
+            sys.exit(str(e))
+        verb = "Would add" if args.dry_run else "Added"
+        print(
+            f"{verb} {c['notes_added']} notes and {c['pins_added']} pins to space {k.space}; "
+            f"skipped {c['notes_duplicate'] + c['pins_duplicate']} duplicates"
+            f" and {c['notes_invalid'] + c['pins_invalid']} invalid entries."
+        )
+
+
 def cmd_reset(args: argparse.Namespace) -> None:
     if not args.yes:
         sys.exit("This deletes stored memory. Re-run with --yes to confirm.")
@@ -311,6 +330,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("close", help="close a thread and archive it into notes")
     sp.add_argument("thread_id", type=int, nargs="?")
     sp.set_defaults(func=cmd_close)
+
+    sp = sub.add_parser(
+        "import", help="restore notes and pins from an export (threads and messages are not)"
+    )
+    sp.add_argument("file", help="JSON file written by `contextmux export`, or - for stdin")
+    sp.add_argument("--dry-run", action="store_true", help="count what would change, write nothing")
+    sp.set_defaults(func=cmd_import)
 
     sp = sub.add_parser("export", help="export memory as JSON")
     sp.add_argument("-o", "--output")

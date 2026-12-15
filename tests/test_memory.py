@@ -133,3 +133,17 @@ def test_search_embedder_vectors_are_computed_lazily_in_batches(tmp_path):
     n = k.store.db.execute("SELECT COUNT(*) FROM messages WHERE kvec IS NULL").fetchone()[0]
     assert n == 0
     k.close()
+
+
+def test_import_memory_validates_input_and_counts(keeper):
+    import pytest
+
+    with pytest.raises(ValueError):
+        keeper.import_memory([])  # type: ignore[arg-type]
+    data = {"notes": [{"text": "a fact", "kind": "fact", "owner": "Sam", "created": 5.0}]}
+    assert keeper.import_memory(data, dry_run=True)["notes_added"] == 1
+    assert keeper.store.notes(keeper.space) == []
+    assert keeper.import_memory(data)["notes_added"] == 1
+    (note,) = keeper.store.notes(keeper.space)
+    assert (note.kind, note.owner, note.created) == ("fact", "Sam", 5.0)
+    assert keeper.import_memory(data)["notes_duplicate"] == 1

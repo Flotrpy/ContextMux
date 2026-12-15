@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 from .archive import archive_thread
 from .cards import apply_patch, heuristic_patch, llm_patch, new_card_fields
@@ -14,7 +14,7 @@ from .config import Settings
 from .context import ContextPackage, pack
 from .embed import Embedder, Vector, cosine, embed_query, make_embedder
 from .llm import LLM, OpenAICompatLLM
-from .models import CardPatch, Message, Note, RouteResult, ThreadCard
+from .models import CardPatch, Message, Note, NoteKind, RouteResult, ThreadCard
 from .retrieve import Retriever, rrf
 from .router import Router
 from .store import Store
@@ -667,6 +667,72 @@ class Keeper:
             "pins": [{"id": i, "text": t, "source": s} for i, t, s in self.pins()],
             "graph": self.store.graph(self.space),
         }
+
+    def import_memory(self, data: dict[str, Any], *, dry_run: bool = False) -> dict[str, int]:
+        """Restore the notes and pins of an `export()` into the current space.
+
+        Threads and raw messages are not restored: the export holds only thread cards, and a
+        card without its messages cannot be searched. Notes and pins that are already in the
+        space (same kind and text, or same pin text) are skipped, so importing twice is safe.
+        Pins come back project-wide. Returns counts of what was (or, with `dry_run`, would be)
+        added, skipped as duplicates, or skipped as invalid.
+        """
+        if not isinstance(data, dict):
+            raise ValueError("not a ContextMux export: expected a JSON object")
+        counts = {
+            "notes_added": 0,
+            "notes_duplicate": 0,
+            "notes_invalid": 0,
+            "pins_added": 0,
+            "pins_duplicate": 0,
+            "pins_invalid": 0,
+        }
+        kinds = set(get_args(NoteKind))
+        have_notes: set[tuple[str, str]] = {
+            (n.kind, n.text.strip()) for n in self.store.notes(self.space)
+        }
+        for raw in data.get("notes") or []:
+            text = raw.get("text") if isinstance(raw, dict) else None
+            kind = str(raw.get("kind", "note")) if isinstance(raw, dict) else ""
+            if not isinstance(text, str) or not text.strip() or kind not in kinds:
+                counts["notes_invalid"] += 1
+                continue
+            if (kind, text.strip()) in have_notes:
+                counts["notes_duplicate"] += 1
+                continue
+            have_notes.add((kind, text.strip()))
+            counts["notes_added"] += 1
+            if dry_run:
+                continue
+            owner = raw.get("owner")
+            created = raw.get("created")
+            entities = raw.get("entities")
+            self.store.add_note(
+                space=self.space,
+                owner=owner if isinstance(owner, str) else None,
+                kind=kind,
+                text=text,
+                vec=self._embed(text),
+                entities=[e for e in entities if isinstance(e, str)]
+                if isinstance(entities, list)
+                else [],
+                conversation=self.conversation,
+                created=float(created) if isinstance(created, int | float) else None,
+            )
+        have_pins = {t.strip() for _, t, _ in self.store.pins(self.space, self.conversation)}
+        for raw in data.get("pins") or []:
+            text = raw.get("text") if isinstance(raw, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                counts["pins_invalid"] += 1
+                continue
+            if text.strip() in have_pins:
+                counts["pins_duplicate"] += 1
+                continue
+            have_pins.add(text.strip())
+            counts["pins_added"] += 1
+            if not dry_run:
+                self.store.add_pin(self.space, text.strip(), conversation=None)
+        return counts
 
     def reset(self, everything: bool = False) -> None:
         self.store.reset(None if everything else self.space)

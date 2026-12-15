@@ -357,6 +357,10 @@ One SQLite file you can open, back up or delete. Inspect it with `contextmux thr
 project's memory; `--everything` deletes all of it. Nothing leaves your machine unless you
 point the helper or upstream model at a hosted endpoint.
 
+To move notes and pins to another machine or project, run `contextmux export -o memory.json`
+there and `contextmux import memory.json` (add `--dry-run` to count first) on the other side. Imports
+skip duplicates, so they are safe to repeat. Threads and raw messages are not restored.
+
 ## Limits
 
 - Routing uses heuristics plus embeddings, not understanding. It can merge two similar
